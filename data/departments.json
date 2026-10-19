@@ -1,0 +1,46 @@
+[
+  {
+    "id": 1,
+    "name": "Engineering"
+  },
+  {
+    "id": 2,
+    "name": "Finance"
+  },
+  {
+    "id": 3,
+    "name": "Human Resources"
+  },
+  {
+    "id": 4,
+    "name": "Marketing"
+  },
+  {
+    "id": 5,
+    "name": "Sales"
+  },
+  {
+    "id": 6,
+    "name": "Operations"
+  },
+  {
+    "id": 7,
+    "name": "Legal"
+  },
+  {
+    "id": 8,
+    "name": "Customer Support"
+  },
+  {
+    "id": 9,
+    "name": "Product"
+  },
+  {
+    "id": 10,
+    "name": "Data Science"
+  },
+  {
+    "id": 11,
+    "name": "IT"
+  }
+]
