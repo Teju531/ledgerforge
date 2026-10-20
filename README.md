@@ -178,6 +178,10 @@ python -m alembic current
 ```
 
 **Result:** The current database revision was verified as `bc11b7c93383 (head)`.
+# Columns have nullable values why?
+exit_date and resignation_date can be empty because an employee may still be working.
+exit_type and exit_reason can be empty because an employee may not have left the company.
+manager_id can be empty when an employee does not have a manager assigned.
 
 ## 8. Entity Relationship Diagram
 
@@ -185,7 +189,7 @@ The database contains four main entities connected through primary keys and fore
 
 The ER diagram represents the relationships between departments, roles, employees, and employee assignments.
 
-ER_diagram.png
+![ER_diagram.png](ER_diagram.png)
 
 
 
