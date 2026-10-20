@@ -65,3 +65,137 @@ python -m pytest
 ```
 
 Verify that all tests pass.
+
+# Day 2 Task — Database Design and Migrations
+
+## Objective
+Set up PostgreSQL using Docker, create database models using SQLAlchemy, define relationships and indexes, and manage database schema changes using Alembic migrations.
+
+## 1. Start PostgreSQL Using Docker
+
+Started the PostgreSQL database using Docker Compose.
+
+```powershell
+docker compose up -d
+```
+
+Check the running containers:
+
+```powershell
+docker compose ps
+```
+
+Verify the database connection:
+
+```powershell
+docker compose exec db psql -U appuser -d ledgerforge -c "SELECT current_database();"
+```
+
+## 2. Configure the Environment
+
+Configured the `.env` file with the application settings and database connection URL.
+
+```dotenv
+APP_NAME=LedgerForge API
+APP_ENV=development
+DATABASE_URL=postgresql+psycopg://appuser:apppassword@localhost:5432/ledgerforge
+```
+
+Environment variables are kept outside the source code, and `.env` is excluded from Git using `.gitignore`.
+
+## 3. Create SQLAlchemy Models
+
+Created four database models:
+
+- **Department:** Stores department names, cost centers, and descriptions.
+- **Role:** Stores job roles, levels, grades, and annual salary bands.
+- **Employee:** Stores employee details, employment information, and manager relationships.
+- **Employee Assignment:** Stores employee department, role, manager, and assignment history.
+
+## 4. Define Relationships and Constraints
+
+Implemented primary keys and foreign keys to connect the tables.
+
+- Departments can have multiple roles and employees.
+- Employees are linked to their departments and roles.
+- Employees can reference another employee as their manager.
+- Employee assignments record department, role, and manager changes over time.
+- Employee work email is unique to prevent duplicate email addresses.
+
+## 5. Add Database Indexes
+
+Added indexes to support common database lookups.
+
+- Employee employment status
+- Employee department
+- Employee role
+- Employee manager
+- Department name and cost center
+- Employee assignment relationships and effective dates
+
+## 6. Configure Alembic Migrations
+
+Initialized Alembic to manage database schema changes.
+
+```powershell
+python -m alembic init migrations
+```
+
+Configured Alembic to load the database URL from `.env` and use SQLAlchemy model metadata.
+
+Generated a migration:
+
+```powershell
+python -m alembic revision --autogenerate -m "create ledgerforge tables"
+```
+
+Applied the migration:
+
+```powershell
+python -m alembic upgrade head
+```
+
+After updating the employee model, generated and applied a new migration to synchronize the database schema with the updated model.
+
+## 7. Verify the Database
+
+Check the database tables:
+
+```powershell
+docker compose exec db psql -U appuser -d ledgerforge -c "\dt"
+```
+
+Inspect the employee table:
+
+```powershell
+docker compose exec db psql -U appuser -d ledgerforge -c "\d employees"
+```
+
+Check the current Alembic revision:
+
+```powershell
+python -m alembic current
+```
+
+**Result:** The current database revision was verified as `bc11b7c93383 (head)`.
+
+## 8. Entity Relationship Diagram
+
+The database contains four main entities connected through primary keys and foreign keys.
+
+The ER diagram represents the relationships between departments, roles, employees, and employee assignments.
+
+ER_diagram.png
+
+
+
+## 9. Key Learnings
+
+- Running PostgreSQL in Docker without installing the database locally.
+- Defining database tables and relationships using SQLAlchemy.
+- Using primary keys, foreign keys, unique constraints, and indexes.
+- Understanding nullable and non-nullable columns.
+- Generating and applying Alembic migrations.
+- Verifying database schema and migration status.
+
+
