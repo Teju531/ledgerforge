@@ -203,3 +203,54 @@ The ER diagram represents the relationships between departments, roles, employee
 - Verifying database schema and migration status.
 
 
+# LedgerForge – Task 3: Data Loading and Validation
+
+## Objective
+Load company data from CSV files into PostgreSQL safely and verify data consistency.
+
+## What I Completed
+- Created a Python CSV loader using Pandas and SQLAlchemy.
+- Validated CSV columns and foreign-key references.
+- Loaded departments, roles, employees, and employee assignments into PostgreSQL.
+- Used a database transaction to safely load the data.
+- Verified row counts against the CSV files.
+- Ran the loader twice and confirmed there were no duplicate records.
+- Ran the official LedgerForge validator and passed all 5 integrity checks.
+
+## Data Loaded
+
+| Table | Records |
+|---|---:|
+| Departments | 11 |
+| Roles | 58 |
+| Employees | 745 |
+| Employee Assignments | 1,606 |
+| **Total** | **2,420** |
+
+## How to Run
+
+Activate the virtual environment and run these commands from the project root.
+
+**1. Load the CSV data**
+
+```powershell
+python data/load_csv_data.py
+```
+
+**2. Run the official validation checks**
+
+```powershell
+cd 04_Validation_Vault
+python verify_ledgerforge.py checks
+```
+
+## Result
+All 2,420 records were loaded successfully, the row counts matched, and all 5 official integrity checks passed.
+
+## Technologies Used
+- Python
+- Pandas
+- SQLAlchemy
+- PostgreSQL
+- Docker
+- Git and GitHub
