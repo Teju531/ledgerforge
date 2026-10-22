@@ -1,8 +1,6 @@
-
-import json
-from pathlib import Path
-
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
+from app.routes.departments import router as department_router
+from app.routes.employees import router as employee_router
 
 app = FastAPI(
     title="LedgerForge API",
@@ -10,30 +8,9 @@ app = FastAPI(
     version="0.0.1",
 )
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DATA_FILE = PROJECT_ROOT / "data" / "departments.json"
-
+app.include_router(employee_router)
+app.include_router(department_router)
 
 @app.get("/health")
 def health_check():
     return {"status": "healthy"}
-
-
-@app.get("/departments")
-def get_departments():
-    if not DATA_FILE.exists():
-        raise HTTPException(
-            status_code=503,
-            detail="Department data not seeded. Run the seed script first.",
-        )
-
-    try:
-        with DATA_FILE.open("r", encoding="utf-8") as file:
-            departments = json.load(file)
-    except (OSError, json.JSONDecodeError) as exc:
-        raise HTTPException(
-            status_code=500,
-            detail="Could not read department data.",
-        ) from exc
-
-    return departments

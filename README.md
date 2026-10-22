@@ -254,3 +254,163 @@ All 2,420 records were loaded successfully, the row counts matched, and all 5 of
 - PostgreSQL
 - Docker
 - Git and GitHub
+
+
+# LedgerForge – Day 4 Task Summary
+
+## 1. Today's Objective
+
+Build the Employee and Team APIs using FastAPI, connect them to PostgreSQL, and write automated tests.
+
+## 2. Tasks Completed
+
+### Task 1: Employee APIs
+- Implemented employee listing.
+- Implemented retrieving an employee by ID.
+- Implemented creating an employee.
+- Implemented updating employee details.
+- Implemented deleting an employee.
+- Added pagination, search, and department filtering.
+
+### Task 2: Employee Team API
+- Created `GET /employees/{employee_id}/team`.
+- Used `manager_id` to identify direct reports.
+- Returns employees who report directly to a manager.
+- Returns `404 Not Found` when the manager does not exist.
+
+### Task 3: Department API
+- Created the `/departments` endpoint.
+- Retrieved department information from PostgreSQL using SQLAlchemy.
+- Sorted departments by `department_id`.
+
+### Task 4: Automated Testing
+- Updated `tests/test_api.py`.
+- Created 10 API tests.
+- Verified successful requests, pagination, search, missing employees, missing managers, and invalid pagination.
+- All 10 tests passed.
+
+## 3. Files Created or Updated
+
+- `app/routes/employees.py` – Employee CRUD and team endpoints.
+- `app/routes/departments.py` – Department endpoint.
+- `app/main.py` – Registered employee and department routers.
+- `tests/test_api.py` – Automated API tests.
+
+## 4. Commands Used
+
+### Activate the virtual environment
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+### Check the project files
+
+```powershell
+Get-ChildItem
+Get-ChildItem tests
+Get-Content tests/test_api.py
+```
+
+### Fix the Python import path
+
+Initially, pytest could not find the `app` package.
+
+```powershell
+$env:PYTHONPATH = (Get-Location).Path
+```
+
+### Verify the application import
+
+```powershell
+python -c "import app.main; print('Import successful')"
+```
+
+### Run the API tests
+
+```powershell
+pytest -v tests/test_api.py
+```
+
+### Start the application manually
+
+```powershell
+uvicorn app.main:app --reload
+```
+
+### Open the API documentation
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+### Check Git changes
+
+```powershell
+git status
+```
+
+### Commit the completed work (optional)
+
+```powershell
+git add app/routes/employees.py app/routes/departments.py app/main.py tests/test_api.py
+git commit -m "Add employee team API and API tests"
+```
+
+## 5. Issue Faced: API Request Hanging
+
+### Problem
+
+When requesting an employee through the API, the request sometimes took too long or appeared to hang.
+
+### Cause
+
+The application was experiencing a delay while establishing or reusing a database connection to PostgreSQL.
+
+### Solution
+
+Updated the SQLAlchemy engine configuration in `app/database.py`:
+
+```python
+engine = create_engine(
+    DATABASE_URL,
+    connect_args={"connect_timeout": 5},
+    pool_pre_ping=True,
+)
+```
+
+### Explanation
+
+- `connect_timeout=5` limits the time spent establishing a database connection.
+- `pool_pre_ping=True` checks whether a pooled database connection is still alive before using it.
+
+After this change, the employee API request worked successfully.
+
+## 6. Other Issues Faced
+
+### Python Import Error
+
+**Error:** `ModuleNotFoundError: No module named 'app'`
+
+**Solution:** Set `PYTHONPATH` to the project root and verified that Python could import `app.main`.
+
+### Department Test Failure
+
+**Problem:** The department API returned departments in a different order than the test expected.
+
+**Solution:** Sorted departments by `department_id` and updated the test to expect `Executive Office` as the first department.
+
+## 7. Final Result
+
+- Employee CRUD APIs implemented.
+- Employee team API implemented.
+- Department API available.
+- PostgreSQL connection issue addressed.
+- Pagination, search, and filtering tested.
+- 10 automated tests passing.
+
+## 8. Next Steps
+
+- Separate automated tests from the development database using simulated test data.
+- Add further tests for employee creation, updates, and deletion.
+- Continue the remaining internship API requirements.
