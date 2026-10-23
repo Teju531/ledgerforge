@@ -414,3 +414,161 @@ After this change, the employee API request worked successfully.
 - Separate automated tests from the development database using simulated test data.
 - Add further tests for employee creation, updates, and deletion.
 - Continue the remaining internship API requirements.
+
+# Task 5: Salary Structure and Revision History APIs
+
+## 1. About the Task
+
+This task adds APIs to view an employee's salary components and salary revision history.
+
+We use **FastAPI, SQLAlchemy, PostgreSQL, and Python Decimal** to manage salary information.
+
+## 2. Salary Tables
+
+We use three main tables:
+
+- **Salary Components:** Stores component details, such as Basic Salary and HRA.
+- **Salary Structures:** Stores employee salary components, amounts, and effective dates.
+- **Salary Revisions:** Stores salary changes, revision dates, reasons, and previous and new annual salaries.
+
+### How They Are Connected
+
+- A salary structure belongs to an employee.
+- Each salary structure refers to a salary component.
+- Each salary structure can refer to a salary revision.
+- A salary revision records why and when the salary changed.
+
+## 3. API Endpoints
+
+### A. Get Salary Structure
+
+**Endpoint:**
+
+`GET /salary/{employee_id}/structure?effective_date=YYYY-MM-DD`
+
+This API returns the salary components valid for an employee on the requested date.
+
+**Example:**
+
+`GET /salary/EMP-0001/structure?effective_date=2019-01-01`
+
+It returns the components and amounts valid on that date.
+
+### B. Get Salary Revision History
+
+**Endpoint:**
+
+`GET /salary/{employee_id}/history`
+
+This API returns the employee's salary revision history, including revision dates, reasons, and salary changes.
+
+**Example:**
+
+`GET /salary/EMP-0001/history`
+
+It helps us understand when and why an employee's salary changed.
+
+## 4. How to Test the APIs
+
+1. Start the database using Docker:
+
+   ```bash
+   docker compose up -d
+   ```
+
+2. Activate the Python virtual environment:
+
+   ```powershell
+   .venv\Scripts\Activate.ps1
+   ```
+
+3. Start the FastAPI application using the command configured for your project.
+
+4. Open Swagger:
+
+   `http://localhost:8080/docs`
+
+5. Find the salary endpoints, select **Try it out**, enter the employee ID and date if required, and click **Execute**.
+
+6. Check that the API returns the correct salary information.
+
+## 5. Understanding Potential Overlaps
+
+A **potential overlap** means that two salary records may be valid for the same period when they should represent different versions of the same salary component.
+
+For example:
+
+| Structure  | Effective From | Effective To |
+| ---------- | -------------- | ------------ |
+| Old salary | 2025-01-01     | 2026-01-31   |
+| New salary | 2026-01-01     | NULL         |
+
+These dates overlap because both records cover January 2026.
+
+### How to Fix an Overlap
+
+If the new salary starts on 1 January 2026:
+
+1. Set the old structure's end date to 31 December 2025.
+2. Set the new structure's start date to 1 January 2026.
+3. Check the dates again.
+
+The old salary ends the day before the raise, and the new salary begins on the effective date.
+
+**Important:** Check overlaps for the same employee and the same component. An employee normally has multiple salary components, such as Basic and HRA, that apply during the same period. These are not automatically errors.
+
+Do not delete records or change dates blindly. Check the employee, component, revision, and original CSV data first.
+
+## 6. Other Salary Data Checks
+
+### Missing Date Ranges
+
+A missing date range means no salary structure covers a date when one should exist.
+
+Check that the previous structure ends on the day before the next structure starts, when the periods are meant to be continuous.
+
+### Invalid Date Ranges
+
+An invalid date range occurs when the end date is earlier than the start date.
+
+For example:
+
+- Start date: 2025-06-01
+- End date: 2025-05-31
+
+Correct the dates using the original salary records before loading the data.
+
+### Missing References
+
+A salary structure must reference an existing employee, salary component, and revision.
+
+Check that the IDs in the CSV files exist in the corresponding database tables before loading the data.
+
+## 7. Salary Date Boundaries
+
+Suppose a raise becomes effective on 1 January 2026.
+
+- **31 December 2025:** The old salary applies.
+- **1 January 2026:** The new salary applies.
+
+The date conditions must include the first and last valid days of a salary period.
+
+This prevents the API from returning the wrong salary because of incorrect date conditions.
+
+## 8. Testing
+
+Run the tests using:
+
+```bash
+python -m pytest tests/ -v
+```
+
+The tests check the APIs, salary structure retrieval, revision history, invalid salary values, unknown employees, and date boundaries.
+
+The recorded test run completed with **15 tests passed**.
+
+## 10. Conclusion
+
+Task 5 provides APIs to view an employee's salary components for a particular date and to view the employee's salary revision history.
+
+Correct effective dates, valid references, and boundary tests help ensure the API returns the correct salary information.
