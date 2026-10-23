@@ -3,3 +3,7 @@ from app.models.department import Department
 from app.models.roles import Role
 from app.models.employee import Employee
 from app.models.employee_assignment import EmployeeAssignment
+
+from app.models.salary_component import SalaryComponent
+from app.models.salary_revision import SalaryRevision
+from app.models.salary_structure import SalaryStructure

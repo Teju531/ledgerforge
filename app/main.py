@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from app.routes.departments import router as department_router
 from app.routes.employees import router as employee_router
+from app.routes.salaries import router as salary_router
 
 app = FastAPI(
     title="LedgerForge API",
@@ -10,6 +11,7 @@ app = FastAPI(
 
 app.include_router(employee_router)
 app.include_router(department_router)
+app.include_router(salary_router)
 
 @app.get("/health")
 def health_check():
