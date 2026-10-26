@@ -572,3 +572,181 @@ The recorded test run completed with **15 tests passed**.
 Task 5 provides APIs to view an employee's salary components for a particular date and to view the employee's salary revision history.
 
 Correct effective dates, valid references, and boundary tests help ensure the API returns the correct salary information.
+
+
+# Task 6 — Attendance and Leave Management API
+
+## 1. Project Overview
+
+LedgerForge is a backend API built using **Python, FastAPI, SQLAlchemy, and PostgreSQL**. This task focuses on importing attendance and leave data, generating monthly attendance summaries, and managing employee leave requests.
+
+## 2. Objectives
+
+- Import attendance, leave, leave-balance, leave-type, and holiday data from CSV files.
+- Generate monthly attendance summaries.
+- Handle missing checkout records safely.
+- Implement leave application, approval, and rejection.
+- Validate leave balances before approving requests.
+- Count leave days while considering weekends and holidays.
+- Verify results against the original CSV data.
+
+## 3. Technologies Used
+
+- Python
+- FastAPI
+- SQLAlchemy
+- PostgreSQL
+- Alembic
+- Pydantic
+- Pytest
+- CSV files
+
+## 4. Data Import
+
+The following CSV datasets were imported into the database:
+
+- `attendance.csv`
+- `leave_types.csv`
+- `leave_requests.csv`
+- `leave_balances.csv`
+- `holidays.csv`
+
+The import script is located at:
+
+`data/load_attendance_leave.py`
+
+Imported records:
+
+| Dataset | Records |
+|---|---:|
+| Attendance | 150,155 |
+| Leave types | 6 |
+| Leave requests | 3,441 |
+| Leave balances | 441 |
+| Holidays | 19 |
+
+## 5. Monthly Attendance Summary
+
+The monthly summary service is implemented in:
+
+`app/services/attendance_service.py`
+
+The summary includes:
+
+- Days present
+- Work-from-home days
+- Absent days
+- Late days
+- Overtime hours
+
+The summary can be requested for an employee and a month in `YYYY-MM` format.
+
+## 6. Missing Checkout Rule
+
+Attendance records marked `MISSING_CHECKOUT` are retained in the database.
+
+The attendance day is counted according to its recorded attendance status. However, overtime from a record with a missing checkout is excluded until the checkout information is verified.
+
+This prevents unverified overtime from being included in the monthly summary.
+
+## 7. Leave Management
+
+Leave functionality is implemented in:
+
+- `app/services/leave_service.py`
+- `app/routes/leaves.py`
+- `app/schemas/leave.py`
+
+The API supports:
+
+- Applying for leave
+- Viewing a leave request
+- Listing leave requests
+- Approving leave
+- Rejecting leave
+- Updating leave balances when applicable
+
+### Leave Balance Validation
+
+CL (Casual Leave), SL (Sick Leave), and EL (Earned Leave) balances are checked before approval.
+
+If the requested leave exceeds the available balance, the API rejects the approval and does not deduct the leave balance.
+
+Rejected requests do not deduct the employee's paid-leave balance.
+
+### Working-Day Calculation
+
+For leave types using working-day calculation, Saturdays, Sundays, and dates listed in the holiday table are excluded.
+
+LOP (Loss of Pay) is counted using calendar days according to the current dataset policy.
+
+## 8. Testing and Verification
+
+The project was tested using Pytest.
+
+**Latest reported test result: 21 tests passed.**
+
+Additional manual verification included:
+
+- Comparing monthly attendance summaries for three employees against the April 2025 attendance CSV.
+- Checking working-day calculations against weekends and holidays.
+- Applying and approving a one-day Casual Leave request.
+- Checking that insufficient leave balance prevents approval.
+- Checking leave rejection and pending-balance handling.
+
+## 9. Running the Project
+
+Activate the virtual environment in PowerShell:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+Install dependencies if required:
+
+```powershell
+pip install -r requirements.txt
+```
+
+Start the API:
+
+```powershell
+uvicorn app.main:app --reload
+```
+
+Open the interactive API documentation:
+
+`http://127.0.0.1:8000/docs`
+
+Run the tests:
+
+```powershell
+python -m pytest tests/ -v
+```
+
+Run the data import script when an import is required:
+
+```powershell
+python data/load_attendance_leave.py
+```
+
+**Note:** The import script reloads the five attendance and leave datasets. Do not rerun it casually after making manual changes to those tables.
+
+## 10. Conclusion
+
+This task added attendance summaries and leave-management functionality to LedgerForge. CSV data was imported, attendance results were checked against the source data, leave balance validation was tested, and the automated test suite reported 21 passing tests.
+
+
+### Attendance Summary and Missing Checkouts
+
+The `monthly_summary()` service calculates an employee's monthly present days, work-from-home days, absent days, late days, and overtime hours.
+
+**Missing checkout rule (`MISSING_CHECKOUT`):**
+- Keep the attendance record in the database.
+- Count the day according to its recorded attendance status.
+- Exclude overtime from that record until the checkout time has been verified and corrected.
+- Do not assume a full working day or calculate extra overtime from an unverified checkout.
+
+Half-day unpaid absences count as 0.5 absent days. Paid leave and unpaid leave are not included in present-day or absent-day totals.
+
+**Verification:** The monthly summary for `EMP-0002` in April 2025 was compared with `attendance.csv`. All five summary metrics and the total of 20 records matched.

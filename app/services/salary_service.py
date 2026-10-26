@@ -2,19 +2,7 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.models import Employee, SalaryStructure, SalaryRevision
-from datetime import date, datetime, timedelta
-from decimal import Decimal
-from uuid import uuid4
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
-
-from app.models import (
-    Employee,
-    SalaryComponent,
-    SalaryRevision,
-    SalaryStructure,
-)
 
 def get_structure(
     db: Session,

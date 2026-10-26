@@ -1,7 +1,6 @@
 from datetime import date
 from sqlalchemy import Date, ForeignKey, Index, String
 from sqlalchemy.orm import Mapped, mapped_column
-
 from app.models.base import Base
 
 
