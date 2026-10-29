@@ -750,3 +750,127 @@ The `monthly_summary()` service calculates an employee's monthly present days, w
 Half-day unpaid absences count as 0.5 absent days. Paid leave and unpaid leave are not included in present-day or absent-day totals.
 
 **Verification:** The monthly summary for `EMP-0002` in April 2025 was compared with `attendance.csv`. All five summary metrics and the total of 20 records matched.
+
+# Task 7 
+
+TASK 7 — PAYROLL CALCULATION ENGINE
+
+OVERVIEW
+
+Built a payroll calculation engine that calculates employee salaries, deductions, and net pay. Compared the calculated results against the reference payroll data, identified mismatches, and refined the calculation rules until the results matched.
+
+WHAT I ACHIEVED
+
+1. Accurate Payroll Calculations
+- Implemented calculations for earned fixed pay, loss of pay (LOP), overtime, and variable pay.
+- Calculated employee PF, ESI, professional tax, TDS, and other deductions.
+- Calculated total deductions, net salary, and employer cost.
+
+2. Reference Data Validation
+- Compared the calculated payroll output against 7,340 reference payroll records.
+- Matched records using payroll run ID and employee ID.
+- Investigated mismatches and corrected differences in salary proration, tax calculations, ESI eligibility, and overtime eligibility.
+
+3. Improved Matching Accuracy
+- Started with an initial match rate of approximately 71.61%.
+- Improved accuracy gradually by comparing results, identifying calculation differences, and correcting the relevant rules.
+- Achieved a final match rate of 100%, with all 7,340 rows matching within the verifier's one-paisa tolerance.
+
+4. Financial Precision
+- Used Python's Decimal for monetary calculations.
+- Applied ROUND_HALF_UP for rounding amounts to two decimal places.
+- Preserved precision during intermediate calculations to avoid rounding discrepancies.
+
+5. Automated Testing
+- Ran the automated test suite successfully.
+- Achieved 40 passing tests.
+
+FINAL RESULT
+
+The payroll calculation engine achieved a 100% match rate across all 7,340 reference payroll records, exceeding the required 99% target. The final verification confirmed that every row matched within the one-paisa tolerance.
+
+## Payroll Mismatch Analysis and Resolution
+
+The mismatch was not caused by a single calculation error. Several payroll rules in our implementation differed slightly from the reference calculations. I compared our calculated results against the reference payroll data, grouped the mismatches, identified the underlying causes, and corrected the calculation logic step by step.
+
+### 1. Issues identified and fixed
+
+- **Earned fixed pay:** Initially, I prorated the monthly fixed gross as a single amount. The reference prorates and rounds individual salary components before summing them. Updating our calculation to follow this approach resolved small gross-pay differences.
+
+- **TDS calculation:** This caused the largest deduction and net-pay mismatches. The reference calculates regular tax using the full monthly fixed pay, prorates it according to payable days, and adds the annual tax increase associated with variable pay. We also retained full precision during intermediate calculations and rounded at the appropriate final stage to avoid one-paisa differences.
+
+- **ESI eligibility:** Some permanent employees had an `esi_applicable` flag set to `N`, but the reference still included ESI for those employees. We updated the runner to follow the reference's treatment while preserving exemptions for fixed-term employees.
+
+- **Overtime eligibility:** Overtime eligibility must be determined using the role recorded on each payroll row, because an employee's role can change over time. We updated the logic to use the payroll-row role rather than relying solely on the employee's current role.
+
+### 2. Gradual improvement in matching accuracy
+
+I did not achieve the final result in one attempt. Each comparison with the reference data helped us identify another difference and improve the calculation rules.
+
+| Stage                                  | Exact matches |  Match rate |
+| -------------------------------------- | ------------: | ----------: |
+| Initial implementation                 | 5,254 / 7,340 |      71.61% |
+| After TDS formula changes              | 5,634 / 7,340 |      76.76% |
+| After payable-days correction          | 5,730 / 7,340 |      78.07% |
+| After further payroll rule corrections | 6,686 / 7,340 |      91.09% |
+| Final verified result                  | 7,340 / 7,340 | **100.00%** |
+
+The match rate increased progressively because we used the mismatches as evidence to locate differences in the implementation, corrected the relevant rules, regenerated the payroll output, and reran the verifier.
+
+### 3. Final result
+
+The final verification confirmed that all **7,340 expected payroll rows** matched the reference within the verifier's one-paisa tolerance, achieving a **100% match rate** and exceeding the required 99% target.
+
+This process demonstrated the importance of comparing calculated outputs against reference data, investigating mismatches by category, preserving precision during financial calculations, and validating every change with automated tests.
+
+Task 7: Payroll Calculation Engine — Completed.
+
+# Task 8 — Payslip API and PDF Generation
+
+## Objective
+Create an API endpoint to retrieve an employee's payslip and generate a PDF version of the payslip.
+
+## Features Implemented
+1. Created an API endpoint to access payslip information.
+2. Generated a PDF file containing the employee's payslip details.
+3. Implemented role-based access control to protect payslip information.
+4. Employees can access only their own payslips.
+5. HR can access payslips for employees they are authorized to manage.
+6. The owner can access payslip information according to their permissions.
+
+## Expected Outcome
+Employees can securely view and download their own payslips as PDF files. HR and the owner can access payslip information according to their assigned permissions.
+
+---
+
+# Task 9 — Accounting Ledger and Journal Entries
+
+## Objective
+Implement the accounting ledger functionality to record payroll transactions, enforce debit and credit balance rules, and protect posted journal entries from modification.
+
+## Features Implemented
+1. Loaded the chart of accounts and used account codes to identify accounting categories.
+2. Implemented journal entry creation with debit and credit validation.
+3. Rejected unbalanced journal entries with a validation error.
+4. Made posted journal entries read-only to prevent unauthorized changes.
+5. Implemented reversing journal entries to correct posted transactions while preserving the original records.
+6. Implemented account balance calculation up to a specified date.
+7. Recorded payroll expenses and employer contributions using the appropriate employer-cost accounts (5001–5005).
+8. Exported ledger and payroll data to CSV files for validation.
+
+## Validation and Testing
+- Verified that journal entries have equal total debits and credits.
+- Tested that unbalanced journal entries are rejected.
+- Tested that posted journal entries cannot be edited.
+- Tested reversal functionality and duplicate-reversal prevention.
+- Tested account balance calculations.
+- Ran the ledger data validator and verified all five checks passed.
+- Ran the automated test suite successfully: 52 tests passed.
+
+## Accounting Rule
+Every journal entry must have equal total debits and credits. Once a journal entry is posted, it must not be edited or deleted. If a correction is required, a reversing journal entry must be created, followed by a corrected entry when necessary.
+
+## Example Journal Entry
+A sample payroll journal entry was printed from the database, showing the journal entry ID, date, description, account codes, account names, debit amounts, credit amounts, and totals.
+
+The ledger is balanced when the total debit amount equals the total credit amount.

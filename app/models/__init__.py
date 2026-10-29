@@ -3,6 +3,11 @@ from app.models.department import Department
 from app.models.roles import Role
 from app.models.employee import Employee
 from app.models.employee_assignment import EmployeeAssignment
+from app.models.payroll import PayrollRun, PayrollItem
+from app.models.chart_of_account import ChartOfAccount
+from app.models.journal_entry import JournalEntry
+from app.models.journal_line import JournalLine
+
 
 from app.models.attendance import Attendance
 from app.models.leave_type import LeaveType

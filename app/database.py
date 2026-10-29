@@ -2,7 +2,6 @@ from pathlib import Path
 from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 
 load_dotenv(PROJECT_DIR / ".env")
@@ -25,3 +24,4 @@ SessionLocal = sessionmaker(
     autoflush=False,
     autocommit=False,
 )
+import app.services.ledger_protection
