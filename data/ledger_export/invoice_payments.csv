@@ -1,0 +1,2 @@
+payment_id,invoice_id,payment_date,amount,bank_account_code,reference,journal_entry_id,created_at
+TEST-PAY-001,TEST-INV-001,2026-10-30,500.0,1001,Test payment,JE-C020E4127260,2026-10-29 20:01:36.815482

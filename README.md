@@ -874,3 +874,63 @@ Every journal entry must have equal total debits and credits. Once a journal ent
 A sample payroll journal entry was printed from the database, showing the journal entry ID, date, description, account codes, account names, debit amounts, credit amounts, and totals.
 
 The ledger is balanced when the total debit amount equals the total credit amount.
+
+## Task 10: Clients, Invoices and Payments
+
+### Overview
+Implemented client management, invoice creation, GST calculation, payment recording, and receivables tracking in LedgerForge. Every posted invoice and recorded payment generates a corresponding journal entry in the accounting ledger.
+
+### Features Implemented
+
+1. **Client Management**
+   - Created a Client model to store client names, email addresses, phone numbers, GSTIN, and addresses.
+   - Added database tables using Alembic migrations.
+
+2. **Invoice Management**
+   - Created Invoice and InvoiceItem models.
+   - Implemented invoice totals, subtotal, GST, and final amount calculations.
+   - Supported invoice statuses: Draft, Sent, Partially Paid, Paid, Overdue, and Cancelled.
+   - Draft and cancelled invoices are not posted to the ledger.
+   - Cancelling a posted invoice without payments creates a reversing journal entry to preserve the audit trail.
+
+3. **Ledger Integration**
+   - Posting an invoice debits Accounts Receivable (1100) and credits the appropriate income account and GST Output Payable (2200).
+   - Recording a payment debits the bank account (1001) and credits Accounts Receivable (1100).
+   - Journal entries are created using the existing ledger service.
+
+4. **Payment Management**
+   - Created an InvoicePayment model to record payment dates, amounts, bank accounts, references, and associated journal entries.
+   - Implemented payment validation to reject invalid payments and overpayments.
+   - Updated invoice payment totals and statuses after recording payments.
+
+5. **Receivables Tracking**
+   - Implemented a receivables list showing each client's outstanding invoices.
+   - Displays client name, invoice ID, due date, invoice total, amount paid, and remaining balance.
+   - Calculates the outstanding balance as:
+
+     `Outstanding Balance = Invoice Total - Amount Paid`
+
+   - Excludes draft and cancelled invoices from receivables.
+
+### Testing and Verification
+
+- Verified that invoice posting creates balanced journal entries.
+- Tested GST calculations and invoice status updates.
+- Verified that draft and cancelled invoices cannot be posted.
+- Tested partial payments and overpayment rejection.
+- Tested receivables tracking using three test clients.
+
+### Receivables Test Results
+
+| Client | Invoice Total | Amount Paid | Outstanding |
+|---|---:|---:|---:|
+| Test Client One | ₹1,180.00 | ₹500.00 | ₹680.00 |
+| Test Client Two | ₹2,360.00 | ₹0.00 | ₹2,360.00 |
+| Test Client Three | ₹3,540.00 | ₹0.00 | ₹3,540.00 |
+| **Total** | **₹7,080.00** | **₹500.00** | **₹6,580.00** |
+
+The receivables test confirmed that the total outstanding balance was ₹6,580.00 after recording a ₹500.00 payment.
+
+### Outcome
+
+Task 10 establishes the invoice-to-payment workflow and integrates invoice and payment transactions with the existing accounting ledger. It also provides receivables tracking to identify unpaid and partially paid customer invoices.

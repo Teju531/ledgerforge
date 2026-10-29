@@ -1,0 +1,4 @@
+item_id,invoice_id,description,quantity,unit_price,tax_rate,line_subtotal,tax_amount,income_account_code
+TEST-ITEM-001,TEST-INV-001,Test software services,1.0,1000.0,18.0,0.0,0.0,4001
+TEST-ITEM-002,TEST-INV-002,Test software services,1.0,2000.0,18.0,0.0,0.0,4001
+TEST-ITEM-003,TEST-INV-003,Test software services,1.0,3000.0,18.0,0.0,0.0,4001

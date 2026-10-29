@@ -17,6 +17,10 @@ required_tables = [
     "payroll_runs",
     "payroll_items",
     "employees",
+    "clients",
+    "invoices",
+    "invoice_items",
+    "invoice_payments",
 ]
 
 available = set(inspect(engine).get_table_names())
@@ -27,6 +31,14 @@ if missing:
 
 for table in required_tables:
     df = pd.read_sql_table(table, con=engine)
+
+    if table == "invoices":
+        df["balance_due"] = (
+            df["total_amount"] - df["amount_paid"]
+        )
+        output_name = "db_invoices.csv"
+    else:
+        output_name = f"{table}.csv"
 
     # Match the validator's expected payroll fields.
     if table == "employees" and "exit_date" not in df.columns:
@@ -41,9 +53,8 @@ for table in required_tables:
             validate="many_to_one",
         )
 
-    path = output_dir / f"{table}.csv"
+    path = output_dir / output_name
     df.to_csv(path, index=False)
     print(f"Exported {table}: {len(df)} rows -> {path}")
 
-print("Database export completed.")
 print("Database export completed.")

@@ -1,0 +1,4 @@
+client_id,client_name,email,phone,gstin,address,is_active,created_at
+TEST-CLIENT-001,Test Client One,client1@example.com,,,,True,2026-10-29 19:59:18.953766
+TEST-CLIENT-002,Test Client Two,client2@example.com,,,,True,2026-10-29 19:59:18.953766
+TEST-CLIENT-003,Test Client Three,client3@example.com,,,,True,2026-10-29 19:59:18.953766

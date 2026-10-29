@@ -7,7 +7,10 @@ from app.models.payroll import PayrollRun, PayrollItem
 from app.models.chart_of_account import ChartOfAccount
 from app.models.journal_entry import JournalEntry
 from app.models.journal_line import JournalLine
-
+from app.models.client import Client
+from app.models.invoice import Invoice
+from app.models.invoice_item import InvoiceItem
+from app.models.invoice_payment import InvoicePayment
 
 from app.models.attendance import Attendance
 from app.models.leave_type import LeaveType
