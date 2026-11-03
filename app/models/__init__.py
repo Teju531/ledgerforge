@@ -11,12 +11,15 @@ from app.models.client import Client
 from app.models.invoice import Invoice
 from app.models.invoice_item import InvoiceItem
 from app.models.invoice_payment import InvoicePayment
-
+from app.models.vendor import Vendor
+from app.models.expense import Expense
 from app.models.attendance import Attendance
 from app.models.leave_type import LeaveType
 from app.models.leave_request import LeaveRequest
 from app.models.leave_balance import LeaveBalance
 from app.models.holiday import Holiday
+
+
 
 from app.models.salary_component import SalaryComponent
 from app.models.salary_revision import SalaryRevision

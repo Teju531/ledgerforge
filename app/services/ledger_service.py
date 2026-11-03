@@ -1,3 +1,5 @@
+"""THIS FILE IS USED FOR MANAGING GENERAL LEDGER TRANSACTIONS IN THE ACCOUNTING SYSTEM.
+IT PROVIDES FUNCTIONS TO CREATE, REVERSE, AND QUERY JOURNAL ENTRIES AND LINES"""
 from datetime import date
 from decimal import Decimal
 from uuid import uuid4
@@ -9,6 +11,7 @@ from app.models.chart_of_account import ChartOfAccount
 from app.models.journal_entry import JournalEntry
 from app.models.journal_line import JournalLine
 import app.services.ledger_protection  # Register posted-entry protection
+
 
 def create_journal_entry(
     db: Session,
@@ -22,6 +25,7 @@ def create_journal_entry(
     lines: list[dict],
     created_by: str | None = None,
     reversal_of_source_id: str | None = None,
+    commit: bool = True,
 ) -> JournalEntry:
     """Validate and record a balanced double-entry transaction in the general ledger."""
 
@@ -107,9 +111,10 @@ def create_journal_entry(
                 )
             )
 
-        # Commit all changes as a single transaction
-        db.commit()
-        db.refresh(entry)
+        # Commit changes if requested, or leave in session transaction
+        if commit:
+            db.commit()
+            db.refresh(entry)
         return entry
     except Exception:
         # If any step fails, roll back completely to keep ledger clean
@@ -123,7 +128,7 @@ def reverse_journal_entry(
     *,
     reversal_date: date,
     created_by: str | None = None,
-) -> JournalEntry: 
+) -> JournalEntry:
     """Cancel or correct a posted entry by generating an opposite reversing entry."""
 
     # 1. Fetch the original entry and verify it is eligible for reversal
