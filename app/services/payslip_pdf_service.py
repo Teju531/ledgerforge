@@ -1,3 +1,6 @@
+'''THIS FIILE IS USED FOR GENERATING PDF PAYSLIPS FOR EMPLOYEES.
+IT USES THE REPORTLAB LIBRARY TO CREATE A WELL-FORMATTED PDF DOCUMENT IN MEMORY,
+WHICH CAN THEN BE SENT TO THE USER OR STORED AS NEEDED.'''
 from io import BytesIO
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
@@ -165,10 +168,10 @@ def generate_payslip_pdf(payroll_item, payroll_run, employee_name):
     document = SimpleDocTemplate(
         buffer,
         pagesize=A4,
-        rightMargin=20 * mm,
-        leftMargin=20 * mm,
-        topMargin=16 * mm,
-        bottomMargin=16 * mm,
+        rightMargin=18 * mm,
+        leftMargin=18 * mm,
+        topMargin=22 * mm,
+        bottomMargin=22 * mm,
         title=f"Payslip {payroll_item.employee_id} {payroll_item.run_id}",
     )
 

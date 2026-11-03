@@ -128,6 +128,7 @@ def reverse_journal_entry(
     *,
     reversal_date: date,
     created_by: str | None = None,
+    commit: bool = True,
 ) -> JournalEntry:
     """Cancel or correct a posted entry by generating an opposite reversing entry."""
 
@@ -180,6 +181,7 @@ def reverse_journal_entry(
         lines=reversal_lines,
         created_by=created_by,
         reversal_of_source_id=original.entry_id,
+        commit=commit,
     )
 
 

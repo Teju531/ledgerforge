@@ -934,3 +934,228 @@ The receivables test confirmed that the total outstanding balance was ₹6,580.0
 ### Outcome
 
 Task 10 establishes the invoice-to-payment workflow and integrates invoice and payment transactions with the existing accounting ledger. It also provides receivables tracking to identify unpaid and partially paid customer invoices.
+
+# LedgerForge – Task 11 & Task 12
+
+## Project Overview
+
+LedgerForge is a payroll and accounting management system built with Python, SQLAlchemy, and PostgreSQL. It manages payroll processing, accounting transactions, journal entries, vendor expenses, and the integration between payroll and the accounting ledger.
+
+This documentation covers Task 11 (Accounting Ledger and Expense Management) and Task 12 (Payroll Lifecycle and Accounting Integration).
+
+---
+
+# Task 11 – Accounting Ledger and Expense Management
+
+## Objective
+
+Implement an accounting ledger that maintains financial transactions using a chart of accounts, balanced journal entries, account balances, and reversal entries. Integrate payroll and vendor expense transactions with the accounting system.
+
+## Features Implemented
+
+### 1. Chart of Accounts
+
+- Created and maintained the chart of accounts.
+- Organized accounts into appropriate categories, including assets, liabilities, expenses, and other accounting accounts.
+- Added account mappings for payroll and vendor expense transactions.
+
+### 2. Journal Entries
+
+- Implemented journal entry creation using debit and credit lines.
+- Added validation to ensure total debits equal total credits.
+- Prevented unbalanced journal entries from being posted.
+- Made posted journal entries read-only.
+- Implemented reversal entries to correct previously posted transactions.
+
+### 3. Account Balances
+
+- Implemented account balance calculation using posted journal transactions.
+- Supported balance calculations up to a specified date.
+
+### 4. Payroll Accounting Integration
+
+Payroll expenses are posted to the appropriate employer-cost accounts:
+
+| Account Code | Description |
+|---|---|
+| 5001 | Earned Fixed Pay |
+| 5002 | Overtime |
+| 5003 | Variable Pay |
+| 5004 | Employer PF |
+| 5005 | Employer ESI |
+
+### 5. Vendor and Expense Management
+
+Implemented vendor and expense management using the supplied CSV data.
+
+- Loaded 30 vendors.
+- Loaded 501 expense records.
+- Supported paid and unpaid expense records.
+- Implemented expense approval and accounting journal posting.
+- Implemented payment accounting using Accounts Payable and Bank accounts.
+- Reused the ledger journal-entry and reversal services.
+- Added duplicate vendor and bill-reference validation.
+
+### 6. Accounting Workflow
+
+**Expense approval:**
+- Debit the relevant expense account.
+- Debit GST Input Credit, where applicable.
+- Credit Accounts Payable.
+
+**Expense payment:**
+- Debit Accounts Payable.
+- Credit Bank.
+
+### 7. Data Import
+
+- Imported 2,524 journal entries.
+- Imported 6,784 journal lines.
+- Used the supplied historical accounting data.
+
+## Main Implementation Files
+
+- `app/models/` – Database models.
+- `app/models/journal_entry.py` – Journal entry model.
+- `app/models/journal_line.py` – Journal line model.
+- `app/services/ledger_service.py` – Ledger operations and journal posting.
+- `app/services/invoice_service.py` – Vendor expense and invoice workflow.
+
+---
+
+# Task 12 – Payroll Lifecycle and Accounting Integration
+
+<badge color="success">COMPLETED</badge>
+
+## Objective
+
+Implement a complete payroll lifecycle that processes payroll for employees, supports approval and payment, integrates approved payroll with the accounting ledger, prevents duplicate transactions, and supports payroll reversals.
+
+## Features Implemented
+
+### 1. Payroll Lifecycle
+
+Implemented the following payroll workflow:
+
+**Draft → Processed → Approved → Paid**
+
+- Draft: Payroll run is created.
+- Processed: Payroll calculations are completed for employees.
+- Approved: Payroll is approved and its accounting journal entry is posted.
+- Paid: Payment status is recorded.
+- Reversed: An approved or paid payroll run can be reversed through an accounting reversal entry.
+
+### 2. Payroll Processing
+
+- Integrated the existing Task 7 payroll calculation engine.
+- Processed payroll for all employees in a payroll run.
+- Generated individual payroll items.
+- Calculated gross pay, deductions, net pay, employer contributions, and employer cost.
+- Maintained existing payroll calculation rules.
+
+### 3. Payroll Approval and Accounting Integration
+
+- Implemented payroll approval.
+- Automatically generated a journal entry when payroll was approved.
+- Posted payroll expenses to employer-cost accounts 5001–5005.
+- Posted employee liabilities to the appropriate liability accounts.
+- Stored the generated journal entry ID in the payroll run.
+- Ensured journal entries are balanced before posting.
+
+### 4. Idempotency
+
+Implemented duplicate-operation protection.
+
+- Prevented payroll processing from creating duplicate payroll items.
+- Prevented repeated approval from creating duplicate journal entries.
+- Prevented duplicate payment and reversal operations.
+- Used database transaction handling to protect payroll and accounting data.
+
+### 5. Atomic Transactions and Error Handling
+
+- Used database transactions for payroll approval and journal posting.
+- Ensured failed journal posting does not leave partial journal lines.
+- Prevented partially approved payroll runs.
+- Ensured failed approval does not save a journal entry ID.
+- Kept the payroll run in PROCESSED status when approval fails, allowing it to be retried.
+
+### 6. Payroll Payment
+
+- Implemented the transition from APPROVED to PAID.
+- Recorded payment date and payment timestamp.
+- Prevented invalid payment status transitions.
+
+### 7. Payroll Reversal
+
+- Implemented payroll reversal for approved or paid payroll runs.
+- Generated a reversal journal entry with opposite debit and credit amounts.
+- Linked the reversal entry to the original journal entry.
+- Updated the payroll run status to REVERSED.
+- Prevented duplicate reversal operations.
+
+### 8. Historical Payroll Reconciliation
+
+- Processed and reconciled 18 historical payroll months.
+- Generated a payroll export containing 7,340 payroll records.
+- Compared exported employer costs against the accounting ledger.
+- Preserved stored historical payroll amounts to ensure accurate reconciliation.
+
+**Check 2 Results:**
+
+| Verification | Result |
+|---|---:|
+| Export rows | 7,340 |
+| Historical payroll runs checked | 18 |
+| Passed | 18 |
+| Failed | 0 |
+| Maximum difference | ₹0.00 |
+
+**Check 2: PASSED**
+
+All 18 historical payroll runs matched their corresponding ledger expense totals exactly.
+
+## Main Implementation Files
+
+- `app/services/payroll_lifecycle_service.py` – Payroll lifecycle, processing, approval, payment, and reversal.
+- `app/services/ledger_service.py` – Journal posting and reversal operations.
+- `app/services/payroll_calculator.py` – Existing payroll calculation engine.
+- `scripts/run_payroll.py` – Historical payroll export.
+- `scripts/check_payroll_export.py` – Payroll export reconciliation.
+
+## Testing and Verification
+
+Automated tests were executed for payroll lifecycle and ledger functionality.
+
+| Test Suite | Result |
+|---|---:|
+| Payroll lifecycle and ledger tests | 13 passed |
+| Complete test suite | 82 passed |
+| Historical reconciliation | 18/18 passed |
+
+Additional verification covered:
+- Payroll processing.
+- Payroll approval and journal posting.
+- Approval idempotency.
+- Processing idempotency.
+- Payment status transition.
+- Payroll reversal.
+- Failed approval rollback.
+- Balanced journal entries.
+- Historical payroll-to-ledger reconciliation.
+
+---
+
+# Final Project Status
+
+| Task | Description | Status |
+|---|---|---|
+| Task 11 | Accounting Ledger and Expense Management | Completed |
+| Task 12 | Payroll Lifecycle and Accounting Integration | Completed |
+
+## Task 12 Completion Summary
+
+Task 12 has been successfully completed. The payroll lifecycle is implemented from draft through processing, approval, and payment, with accounting journal integration and reversal support.
+
+All 82 automated tests pass, and the historical payroll export reconciliation successfully matches all 18 payroll runs with zero difference.
+
+**Final Status: Task 11 and Task 12 Completed.**
