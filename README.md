@@ -1159,3 +1159,129 @@ Task 12 has been successfully completed. The payroll lifecycle is implemented fr
 All 82 automated tests pass, and the historical payroll export reconciliation successfully matches all 18 payroll runs with zero difference.
 
 **Final Status: Task 11 and Task 12 Completed.**
+
+# Task 13 – Authentication and Role-Based Access Control
+
+## Objective
+
+Implement secure authentication and role-based access control (RBAC) in LedgerForge to ensure that users can access only the resources and operations permitted by their roles.
+
+## Work Completed
+
+### 1. User Management
+- Created the `users` table in PostgreSQL.
+- Loaded 745 demo user accounts from the existing users CSV file.
+- Implemented password hashing using Argon2.
+- Passwords are never stored as plaintext.
+- Maintained user roles and account activation status.
+
+### 2. JWT Authentication
+- Implemented `POST /auth/login`.
+- Validates username and password.
+- Generates a JWT access token after successful authentication.
+- Token expiration is set to 30 minutes.
+- Inactive users cannot log in.
+
+### 3. Role-Based Authorization
+- Created a reusable `require_roles()` dependency.
+- Validates user roles before allowing access to protected endpoints.
+- Returns `401 Unauthorized` for missing or invalid authentication tokens.
+- Returns `403 Forbidden` when a user does not have the required permissions.
+- Checks account activation status on authenticated requests.
+
+### 4. API Route Protection
+
+Protected employee, salary, payslip, leave, and department endpoints using authentication and role-based authorization.
+
+## Role Permissions
+
+| API Endpoint | EMPLOYEE | HR | ADMIN |
+|---|---|---|---|
+| GET /employees/ | No | Yes | Yes |
+| GET /employees/{employee_id} | Own only | Yes | Yes |
+| GET /employees/{employee_id}/team | No | Yes | Yes |
+| POST /employees/ | No | Yes | Yes |
+| PATCH /employees/{employee_id} | No | Yes | Yes |
+| DELETE /employees/{employee_id} | No | No | Yes |
+| GET /salary/{employee_id}/structure | Own only | Yes | Yes |
+| GET /salary/{employee_id}/history | Own only | Yes | Yes |
+| GET /payslips/{employee_id}/{run_id} | Own only | Yes | Yes |
+| GET /payslips/{employee_id}/{run_id}/pdf | Own only | Yes | Yes |
+| POST /leaves/ | Own only | Yes | Yes |
+| GET /leaves/ | Own only | Yes | Yes |
+| GET /leaves/{request_id} | Own only | Yes | Yes |
+| Leave approval/rejection | No | Yes | Yes |
+| GET /departments | Yes | Yes | Yes |
+
+### Public Endpoints
+
+| Endpoint | Access |
+|---|---|
+| POST /auth/login | Public |
+| GET /health | Public |
+
+## 5. Employee Data Protection
+
+- Employees can view only their own employee information.
+- Employees can access only their own salary structure and salary history.
+- Employees can view and download only their own payslips.
+- Employees cannot access another employee's payslip by changing the employee ID in the API request.
+- HR and ADMIN users can access other employees' permitted records.
+
+## 6. Security Testing
+
+Implemented automated tests to verify authentication and authorization.
+
+| Test Scenario | Expected Result | Status |
+|---|---|---|
+| Missing token on protected endpoints | 401 Unauthorized | PASS |
+| Employee accesses HR/Admin-only endpoint | 403 Forbidden | PASS |
+| Employee accesses another employee's payslip | 403 Forbidden | PASS |
+| Employee accesses own payslip | 200 OK when record exists | PASS |
+| HR accesses another employee's payslip | 200 OK when record exists | PASS |
+| Inactive user uses a valid JWT | 403 Forbidden | PASS |
+
+### Test Execution Commands
+
+Run the complete test suite:
+
+```bash
+python -m pytest -v
+```
+
+Run authentication security tests:
+
+```bash
+python -m pytest tests/test_auth_security.py -v
+```
+
+Run payslip access tests:
+
+```bash
+python -m pytest tests/test_payslip_access.py -v
+```
+
+### Test Results
+
+- Previous complete test suite: 78 passed.
+- Additional authentication security tests: 6 passed.
+- No test failures in the latest security test run.
+
+## 7. Technologies Used
+
+- Python
+- FastAPI
+- PostgreSQL
+- SQLAlchemy
+- PyJWT
+- Argon2 password hashing
+- Pytest
+- Docker Compose
+
+## Final Outcome
+
+Successfully implemented JWT-based authentication and role-based authorization in LedgerForge.
+
+The system supports three roles: EMPLOYEE, HR, and ADMIN. Protected API endpoints enforce role permissions, employee-specific data access, and account activation checks.
+
+**Task 13: Authentication and Role-Based Access Control – Completed.**

@@ -1,69 +1,95 @@
-import os
+# Standard library imports for timestamp manipulation and UTC time zone handling
 from datetime import datetime, timedelta, timezone
 
+# JWT encoding utility and FastAPI test client
 import jwt
-from dotenv import load_dotenv
 from fastapi.testclient import TestClient
 
+# Local database session provider, cryptographic auth constants, application instance, and User model
+from app.database import SessionLocal
+from app.dependencies_auth import SECRET_KEY, ALGORITHM
 from app.main import app
+from app.models.user import User
 
-# Load environment variables (to read the secret key)
-load_dotenv()
-SECRET_KEY = os.getenv("SECRET_KEY")
-ALGORITHM = "HS256"
-
-# Create a test client that sends mock HTTP requests to the FastAPI application
+# Initialize test client against the primary FastAPI ASGI application
 client = TestClient(app)
 
 
-def create_test_token(employee_id: str) -> str:
-    """Helper function to create a signed JWT token valid for 15 minutes."""
-    payload = {
-        "sub": employee_id,  # Subject: stores the ID of the employee logging in
-        "exp": datetime.now(timezone.utc) + timedelta(minutes=15),  # Expiration time
-    }
-    return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+def create_test_token(employee_id=None, role="EMPLOYEE"):
+    """
+    Generate a signed JWT Bearer access token for test scenarios.
+
+    Queries an active user by role (and optional employee_id), constructs standard JWT claims
+    (sub, uid, iat, exp with 15-minute validity), and returns the HS256-encoded token string.
+    """
+    with SessionLocal() as db:
+        query = db.query(User).filter(
+            User.role == role,
+            User.is_active.is_(True),
+        )
+
+        if employee_id:
+            query = query.filter(User.employee_id == employee_id)
+
+        user = query.first()
+
+        assert user is not None, (
+            f"No active {role} user found for employee {employee_id}"
+        )
+
+        now = datetime.now(timezone.utc)
+
+        # Standard JWT payload with a 15-minute expiration window
+        payload = {
+            "sub": user.employee_id,
+            "uid": user.user_id,
+            "iat": now,
+            "exp": now + timedelta(minutes=15),
+        }
+
+        return jwt.encode(
+            payload,
+            SECRET_KEY,
+            algorithm=ALGORITHM,
+        )
 
 
 def test_employee_can_access_own_payslip():
-    """Verify that an employee can view their own payslip.
-
-    EMP-0002 generates a token and requests EMP-0002's payslip.
-    Expected: HTTP 200 OK with the employee's payslip payload.
-    """
+    """Verify that an employee can inspect their own structured payslip record."""
     employee_id = "EMP-0002"
     run_id = "PR-2025-04"
-    token = create_test_token(employee_id)
 
-    # Send GET request with the bearer authentication token
+    token = create_test_token(employee_id=employee_id)
+
+    # Request the employee's own payslip using their bearer token
     response = client.get(
         f"/payslips/{employee_id}/{run_id}",
         headers={"Authorization": f"Bearer {token}"},
     )
 
-    # Must return 200 OK and match the requesting employee ID
+    # Assert successful retrieval and accurate employee payload mapping
     assert response.status_code == 200
     assert response.json()["employee_id"] == employee_id
 
 
 def test_non_hr_employee_cannot_access_another_employees_payslip():
-    """Verify that a regular (non-HR) employee cannot view someone else's payslip.
-
-    EMP-0002 logs in and tries to fetch EMP-0001's payslip.
-    Expected: HTTP 403 Forbidden with an unauthorized error message.
-    """
+    """Verify that a non-HR employee receives 403 Forbidden when accessing another employee's payslip."""
     stranger_id = "EMP-0002"
     target_employee_id = "EMP-0001"
     run_id = "PR-2025-04"
-    token = create_test_token(stranger_id)
 
-    # Attempt to access a different employee's payslip
+    token = create_test_token(
+        employee_id=stranger_id,
+        role="EMPLOYEE",
+    )
+
+    # Attempt cross-employee payslip access
     response = client.get(
         f"/payslips/{target_employee_id}/{run_id}",
         headers={"Authorization": f"Bearer {token}"},
     )
 
-    # Must be blocked with 403 Forbidden
+    # Assert RBAC enforcement blocks unauthorized cross-user access
     assert response.status_code == 403
     assert response.json()["detail"] == (
         "You are not authorized to access this payslip"
@@ -71,54 +97,64 @@ def test_non_hr_employee_cannot_access_another_employees_payslip():
 
 
 def test_hr_employee_can_access_another_employees_payslip():
-    """Verify that an HR employee can access another employee's payslip.
-
-    An HR employee logs in and requests EMP-0002's payslip.
-    Expected: HTTP 200 OK because HR privileges permit viewing all staff payslips.
-    """
-    # Replace this ID with an employee record that holds an HR role in your database
-    hr_employee_id =  "EMP-0011"
+    """Verify that an HR-privileged user can view payslips of other employees."""
+    hr_employee_id = "EMP-0011"
     target_employee_id = "EMP-0002"
     run_id = "PR-2025-04"
-    token = create_test_token(hr_employee_id)
 
-    # Request target employee's payslip using HR credentials
+    token = create_test_token(
+        employee_id=hr_employee_id,
+        role="HR",
+    )
+
+    # Issue GET request with HR privileges for a distinct employee
     response = client.get(
         f"/payslips/{target_employee_id}/{run_id}",
         headers={"Authorization": f"Bearer {token}"},
     )
 
-    # HR role should successfully get the record (200 OK)
+    # Assert that HR credentials successfully bypass single-user restrictions
     assert response.status_code == 200
     assert response.json()["employee_id"] == target_employee_id
 
 
 def test_employee_can_download_own_payslip_pdf():
+    """Verify that an employee can download their own payslip rendered as a PDF document."""
     employee_id = "EMP-0002"
     run_id = "PR-2025-04"
-    token = create_test_token(employee_id)
 
+    token = create_test_token(employee_id=employee_id)
+
+    # Request PDF export for the caller's own payslip
     response = client.get(
         f"/payslips/{employee_id}/{run_id}/pdf",
         headers={"Authorization": f"Bearer {token}"},
     )
 
+    # Assert 200 OK, application/pdf media type, and valid magic byte header
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/pdf"
     assert response.content.startswith(b"%PDF")
 
 
 def test_non_hr_employee_cannot_download_another_employees_pdf():
+    """Verify that a non-HR employee cannot download another employee's payslip PDF."""
     stranger_id = "EMP-0002"
     target_employee_id = "EMP-0001"
     run_id = "PR-2025-04"
-    token = create_test_token(stranger_id)
 
+    token = create_test_token(
+        employee_id=stranger_id,
+        role="EMPLOYEE",
+    )
+
+    # Attempt cross-employee PDF binary download
     response = client.get(
         f"/payslips/{target_employee_id}/{run_id}/pdf",
         headers={"Authorization": f"Bearer {token}"},
     )
 
+    # Assert 403 Forbidden rejection
     assert response.status_code == 403
     assert response.json()["detail"] == (
         "You are not authorized to access this payslip"
@@ -126,16 +162,23 @@ def test_non_hr_employee_cannot_download_another_employees_pdf():
 
 
 def test_hr_employee_can_download_another_employees_pdf():
+    """Verify that an HR user can download the payslip PDF for any employee."""
     hr_employee_id = "EMP-0011"
     target_employee_id = "EMP-0002"
     run_id = "PR-2025-04"
-    token = create_test_token(hr_employee_id)
 
+    token = create_test_token(
+        employee_id=hr_employee_id,
+        role="HR",
+    )
+
+    # Issue GET request for another employee's PDF as an HR user
     response = client.get(
         f"/payslips/{target_employee_id}/{run_id}/pdf",
         headers={"Authorization": f"Bearer {token}"},
     )
 
+    # Assert 200 OK, valid content-type, and PDF binary signature
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/pdf"
     assert response.content.startswith(b"%PDF")

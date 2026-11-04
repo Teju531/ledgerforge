@@ -1,27 +1,37 @@
+# FastAPI routing, dependency injection, HTTP status exceptions, and binary response handling
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
+# Local database session provider and authentication dependencies
 from app.dependencies import get_db
-from app.dependencies_auth import (
-    get_current_employee,
-    can_access_payslip,
-)
+from app.dependencies_auth import get_current_user, can_access_payslip
+
+# Application domain ORM models
 from app.models.employee import Employee
+from app.models.user import User
 from app.models.payroll import PayrollItem, PayrollRun
+
+# Pydantic schemas for data serialization and PDF generation service
 from app.schemas.payslip import PayslipResponse
 from app.services.payslip_pdf_service import generate_payslip_pdf
 
+# Initialize FastAPI router for payslip retrieval and PDF downloads
 router = APIRouter(prefix="/payslips", tags=["Payslips"])
 
 
 def authorize_payslip_access(
     employee_id: str,
-    current_employee: Employee,
+    current_user: User,
     db: Session,
 ) -> None:
-    """Allow access only to the payslip owner or an HR employee."""
-    if not can_access_payslip(employee_id, current_employee, db):
+    """
+    Enforce Role-Based Access Control (RBAC) on individual employee payslips.
+
+    Permits ADMIN and HR users to view any record, while restricting regular
+    EMPLOYEE accounts strictly to their own payslip information.
+    """
+    if not can_access_payslip(employee_id, current_user, db):
         raise HTTPException(
             status_code=403,
             detail="You are not authorized to access this payslip",
@@ -32,12 +42,16 @@ def authorize_payslip_access(
 def read_payslip(
     employee_id: str,
     run_id: str,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    current_employee: Employee = Depends(get_current_employee),
 ):
-    # Check authorization before looking up payslip data.
-    authorize_payslip_access(employee_id, current_employee, db)
+    """
+    Retrieve structured JSON breakdown of an employee's payslip for a specific payroll run.
+    """
+    # Enforce authorization checks before database inspection
+    authorize_payslip_access(employee_id, current_user, db)
 
+    # Verify that the designated payroll batch exists
     payroll_run = db.get(PayrollRun, run_id)
 
     if payroll_run is None:
@@ -46,6 +60,7 @@ def read_payslip(
             detail="Payroll run not found",
         )
 
+    # Query the employee's line-item payslip within the batch
     payroll_item = (
         db.query(PayrollItem)
         .filter(
@@ -61,6 +76,7 @@ def read_payslip(
             detail="Payslip not found for this employee and payroll run",
         )
 
+    # Map payroll metrics to response payload schema
     return {
         "run_id": payroll_item.run_id,
         "employee_id": payroll_item.employee_id,
@@ -82,12 +98,16 @@ def read_payslip(
 def download_payslip_pdf(
     employee_id: str,
     run_id: str,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-    current_employee: Employee = Depends(get_current_employee),
 ):
-    # Check authorization before looking up payslip data.
-    authorize_payslip_access(employee_id, current_employee, db)
+    """
+    Generate and stream a downloadable PDF version of the employee's monthly payslip.
+    """
+    # Enforce authorization checks before generating artifacts
+    authorize_payslip_access(employee_id, current_user, db)
 
+    # Validate payroll run batch existence
     payroll_run = db.get(PayrollRun, run_id)
 
     if payroll_run is None:
@@ -96,6 +116,7 @@ def download_payslip_pdf(
             detail="Payroll run not found",
         )
 
+    # Validate individual payslip record existence
     payroll_item = (
         db.query(PayrollItem)
         .filter(
@@ -111,11 +132,8 @@ def download_payslip_pdf(
             detail="Payslip not found for this employee and payroll run",
         )
 
-    employee = (
-        db.query(Employee)
-        .filter(Employee.employee_id == employee_id)
-        .first()
-    )
+    # Fetch employee profile to populate demographic and name headers on the document
+    employee = db.get(Employee, employee_id)
 
     if employee is None:
         raise HTTPException(
@@ -123,12 +141,14 @@ def download_payslip_pdf(
             detail="Employee not found",
         )
 
+    # Build binary PDF document via rendering service
     pdf_bytes = generate_payslip_pdf(
         payroll_item=payroll_item,
         payroll_run=payroll_run,
         employee_name=employee.full_name,
     )
 
+    # Stream binary response with standard attachment download header
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",

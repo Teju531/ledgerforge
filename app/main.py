@@ -4,7 +4,7 @@ from app.routes.employees import router as employee_router
 from app.routes.salaries import router as salary_router
 from app.routes.leaves import router as leave_router
 from app.routes.payslips import router as payslip_router
-
+from app.routes.auth import router as auth_router
 app = FastAPI(
     title="LedgerForge API",
     description="A starter API for the LedgerForge internship task.",
@@ -16,6 +16,7 @@ app.include_router(employee_router)
 app.include_router(department_router)
 app.include_router(salary_router)
 app.include_router(leave_router)
+app.include_router(auth_router)
 @app.get("/health")
 def health_check():
     return {"status": "healthy"}

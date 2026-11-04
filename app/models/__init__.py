@@ -24,3 +24,4 @@ from app.models.holiday import Holiday
 from app.models.salary_component import SalaryComponent
 from app.models.salary_revision import SalaryRevision
 from app.models.salary_structure import SalaryStructure
+from app.models.user import User

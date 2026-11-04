@@ -3,3 +3,5 @@
 __pycache__/
 .pytest_cache/
 *.py[cod]
+# Generated temporary login credentials
+data/generated_user_credentials.csv
