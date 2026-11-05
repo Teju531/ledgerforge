@@ -1428,3 +1428,268 @@ The currently loaded tax rates are sample training values and have not been inde
 - Reconciled statutory report totals against PostgreSQL payroll records.
 
 **Task 14: Configurable Payroll Taxation and Statutory Reporting – Implementation and verification completed, with full payroll rerun and OLD regime support remaining limitations.**
+
+# Task 15 – Financial Reports
+
+## 1. Objective
+
+Implement financial reporting functionality in LedgerForge to generate:
+
+- Trial Balance
+- Profit and Loss Statement (P&L)
+- Balance Sheet
+
+The reports are generated dynamically from posted accounting transactions stored in the database. They support date-based filtering and avoid double-counting group accounts.
+
+## 2. Database Tables Used
+
+The financial reports use the following existing database tables.
+
+| Table | Purpose |
+|---|---|
+| `chart_of_accounts` | Stores account codes, names, account types, normal balances, parent accounts, and group-account information. |
+| `journal_entries` | Stores journal entry headers, entry dates, and posting status. |
+| `journal_lines` | Stores individual debit and credit transactions against accounts. |
+| `departments` | Provides department information for department-wise financial reporting where applicable. |
+
+### Important Fields
+
+**chart_of_accounts**
+
+| Field | Description |
+|---|---|
+| `account_code` | Unique account code |
+| `account_name` | Account name |
+| `account_type` | ASSET, LIABILITY, EQUITY, INCOME, or EXPENSE |
+| `normal_balance` | DEBIT or CREDIT |
+| `parent_code` | Parent account reference |
+| `is_group` | Identifies group and posting accounts |
+| `is_active` | Indicates whether an account is active |
+
+**journal_entries**
+
+| Field | Description |
+|---|---|
+| `entry_id` | Journal entry identifier |
+| `entry_date` | Transaction date |
+| `status` | Entry status, such as DRAFT, POSTED, or REVERSED |
+
+**journal_lines**
+
+| Field | Description |
+|---|---|
+| `line_id` | Journal line identifier |
+| `entry_id` | Related journal entry |
+| `account_code` | Account affected |
+| `debit` | Debit amount |
+| `credit` | Credit amount |
+| `cost_center_department_id` | Associated department, when applicable |
+
+## 3. Financial Reports Implemented
+
+### 3.1 Trial Balance
+
+The Trial Balance displays the debit and credit balances of individual posting accounts for a selected date range.
+
+**Calculation:**
+
+- Debit balance = Total Debit − Total Credit
+- Credit balance = Total Credit − Total Debit
+
+The report:
+- Includes posted journal entries within the selected date range.
+- Includes active posting accounts only.
+- Excludes group accounts to prevent double-counting.
+- Displays total debit, total credit, and the difference.
+
+**Verification result:**
+
+| Metric | Result |
+|---|---:|
+| Accounts exported | 42 |
+| Total Debit | 5,298,104,813.57 |
+| Total Credit | 5,298,104,813.57 |
+| Difference | 0.00 |
+| Verifier mismatches | 0 |
+
+### 3.2 Profit and Loss Statement
+
+The P&L report calculates income, expenses, and net profit for a selected date range.
+
+**Calculation:**
+
+`Net Profit = Total Income − Total Expenses`
+
+The report:
+- Reads income and expense transactions from posted journal entries.
+- Excludes group accounts.
+- Supports an optional department filter.
+- Calculates financial results dynamically from database transactions.
+
+**Official reference verification:**
+
+| Metric | Amount |
+|---|---:|
+| Total Income | 1,260,930,052.00 |
+| Total Expenses | 1,036,246,464.42 |
+| Net Profit | 224,683,587.58 |
+
+The calculated P&L values matched the official reference figures.
+
+### 3.3 Balance Sheet
+
+The Balance Sheet displays the financial position of the business as of a selected date.
+
+**Accounting Equation:**
+
+`Assets = Liabilities + Equity + Current Profit`
+
+The report:
+- Calculates asset balances.
+- Calculates liability balances.
+- Calculates equity balances.
+- Includes current profit from income and expenses.
+- Handles contra-asset accounts such as accumulated depreciation correctly.
+- Excludes group accounts from report totals.
+
+**Verified Balance Sheet:**
+
+| Component | Amount |
+|---|---:|
+| Total Assets | 463,762,958.65 |
+| Total Liabilities | 77,499,607.07 |
+| Total Equity | 161,579,764.00 |
+| Current Profit | 224,683,587.58 |
+| Balance Difference | 0.00 |
+
+The accounting equation was verified successfully.
+
+## 4. API Endpoints
+
+Three financial reporting endpoints were implemented.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/reports/trial-balance` | Generate Trial Balance for a selected date range. |
+| GET | `/reports/profit-loss` | Generate P&L for a selected date range, with optional department filtering. |
+| GET | `/reports/balance-sheet` | Generate Balance Sheet as of a selected date. |
+
+### Example API Requests
+
+**Trial Balance**
+
+`GET /reports/trial-balance?start_date=2025-04-01&end_date=2026-09-30`
+
+**Profit and Loss**
+
+`GET /reports/profit-loss?start_date=2025-04-01&end_date=2026-09-30`
+
+**Balance Sheet**
+
+`GET /reports/balance-sheet?as_of_date=2026-09-30`
+
+## 5. CSV Export and Verification
+
+The Trial Balance was exported to:
+
+`data/ledger_export/trial_balance.csv`
+
+The export contains:
+
+| Column | Description |
+|---|---|
+| `account_code` | Account identifier |
+| `debit` | Debit balance |
+| `credit` | Credit balance |
+
+The official validation script was used to compare the exported Trial Balance against the reference data.
+
+**Command:**
+
+```powershell
+python .\04_Validation_Vault\verify_ledgerforge.py trial-balance .\data\ledger_export\trial_balance.csv --data .\data\csv
+```
+
+**Result:**
+
+- Accounts compared: 42
+- Mismatched accounts: 0
+- Verification: PASSED
+
+## 6. Automated Tests
+
+Created:
+
+`tests/test_financial_reports.py`
+
+The following tests were implemented:
+
+| Test | Purpose |
+|---|---|
+| `test_trial_balance_report` | Verifies account balances and debit-credit equality. |
+| `test_profit_loss_report` | Verifies income, expenses, and net profit calculations. |
+| `test_balance_sheet_report` | Verifies assets, liabilities, equity, current profit, and contra-asset treatment. |
+
+The tests use sample accounting transactions and expected results to validate report calculations.
+
+**Run financial report tests:**
+
+```powershell
+python -m pytest tests/test_financial_reports.py -v
+```
+
+**Result:** 3 passed.
+
+**Run the complete test suite:**
+
+```powershell
+python -m pytest -v
+```
+
+**Result:** 87 passed.
+
+## 7. Important Accounting Rules
+
+1. Only posted journal entries are included in financial calculations.
+2. Group accounts are excluded from report totals to prevent double-counting.
+3. Only active posting accounts are included.
+4. Date filters determine which transactions are included.
+5. Debit and credit balances are calculated using account classifications.
+6. Contra-asset accounts, such as accumulated depreciation, reduce total assets.
+7. Current profit is included in the Balance Sheet accounting equation.
+8. Financial report values are calculated from database transactions rather than hardcoded reference figures.
+
+## 8. Files Added or Updated
+
+| File | Purpose |
+|---|---|
+| `app/services/financial_reports_service.py` | Contains financial report calculations. |
+| `app/routes/financial_reports.py` | Defines the three financial report API endpoints. |
+| `app/main.py` | Registers the financial reports router. |
+| `tests/test_financial_reports.py` | Contains automated tests for the three reports. |
+| `scripts/export_trial_balance.py` | Exports Trial Balance data to CSV. |
+| `data/ledger_export/trial_balance.csv` | Generated Trial Balance export. |
+
+## 9. Final Task 15 Results
+
+| Requirement | Result |
+|---|---|
+| Official financial figures reviewed | Completed |
+| Trial Balance implemented | Completed |
+| Profit and Loss implemented | Completed |
+| Balance Sheet implemented | Completed |
+| Group account double-counting prevented | Completed |
+| Trial Balance CSV exported | Completed |
+| Trial Balance verifier | Passed – 0 mismatches |
+| Accounting equation | Balanced |
+| Three API endpoints | Implemented |
+| Three financial report tests | Passed |
+| Full test suite | 87 passed |
+
+## 10. Conclusion
+
+Task 15 successfully implemented the Trial Balance, Profit and Loss Statement, and Balance Sheet reports in LedgerForge.
+
+All three reports use database-driven calculations. The Trial Balance matched the official verifier with zero mismatches, the P&L matched the official reference figures, and the Balance Sheet satisfied the accounting equation.
+
+All three financial report tests passed, and the complete project test suite finished with **87 passing tests**.
