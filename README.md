@@ -1285,3 +1285,146 @@ Successfully implemented JWT-based authentication and role-based authorization i
 The system supports three roles: EMPLOYEE, HR, and ADMIN. Protected API endpoints enforce role permissions, employee-specific data access, and account activation checks.
 
 **Task 13: Authentication and Role-Based Access Control – Completed.**
+
+# Task 14 – Configurable Payroll Taxation and Statutory Reports
+
+## Objective
+
+Implement configurable payroll tax calculations by storing tax slabs and statutory rates in database tables. Provide Admin-only tax slab updates and generate monthly PF, ESI and TDS reports with verified totals.
+
+## 1. Identify Existing Tax Calculations and Move Fixed Values into Database Tables
+
+Reviewed the Task 7 payroll calculation engine and moved configurable tax and statutory values into database tables.
+
+**Database tables created:**
+
+- `tax_slabs` – Stores income ranges and applicable tax rates.
+- `tax_parameters` – Stores standard deduction, rebate threshold and cess percentage.
+- `statutory_rates` – Stores PF and ESI rates and limits.
+- `payroll_parameters` – Stores professional tax and overtime configuration.
+
+Sample configuration data was loaded for FY2025-26 and FY2026-27.
+
+The payroll calculation engine now loads configuration values from the database instead of relying on fixed values in the calculation code.
+
+## 2. Implement Annual Taxable Income and Monthly TDS Calculation
+
+Implemented configurable income tax calculation using the following steps:
+
+1. Calculate annualized taxable income.
+2. Apply the standard deduction.
+3. Calculate income tax using progressive tax slabs.
+4. Apply the applicable rebate.
+5. Calculate health and education cess.
+6. Divide the annual tax liability by 12 to calculate monthly TDS.
+
+The calculation uses Python `Decimal` for monetary precision.
+
+## 3. Create Admin-Only Tax Slab Update API
+
+Implemented tax slab management APIs with role-based access control.
+
+**API Endpoints:**
+
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | `/tax/slabs` | Admin, HR |
+| PATCH | `/tax/slabs/{slab_id}` | Admin only |
+
+**Security verification:**
+
+- HR users attempting to update tax slabs receive `403 Forbidden`.
+- Admin users can successfully update tax slabs.
+- Tax slab updates are validated to prevent invalid ranges and overlapping active slabs.
+
+## 4. Verify Tax Slab Changes Affect Payroll Calculations
+
+Temporarily changed the tax rate for slab ID 9 from 5% to 6% for FY2026-27.
+
+Used the same payroll inputs for employee `EMP-0002` from payroll run `PR-2026-10` to compare the two tax configurations.
+
+**Before and After Tax Calculation:**
+
+| Tax Slab Rate | Monthly TDS |
+|---|---:|
+| 5% | ₹14,449.07 |
+| 6% | ₹14,795.73 |
+| Difference | ₹346.66 |
+
+The comparison confirmed that changing the tax slab affects the calculated monthly TDS.
+
+The original 5% tax rate was restored after testing.
+
+**Note:** This was a calculation-level comparison using identical employee inputs and two in-memory configurations. A full payroll rerun was not performed because the existing payroll runs were already finalized. Historical payroll records were not overwritten.
+
+Verified that the saved October payroll TDS for `EMP-0002` remained unchanged at ₹14,449.07.
+
+## 5. Implement Monthly PF, ESI and TDS Reports
+
+Created statutory reporting APIs to retrieve payroll deductions and contributions from finalized payroll records.
+
+**API Endpoints:**
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/reports/pf/{run_id}` | Employee and employer PF report |
+| GET | `/reports/esi/{run_id}` | Employee and employer ESI report |
+| GET | `/reports/tds/{run_id}` | Employee TDS report |
+
+Reports retrieve saved payroll values instead of recalculating historical payroll data.
+
+Access is restricted to authorized HR and Admin roles.
+
+## 6. Verify Statutory Report Totals Against Payroll Data
+
+Compared the statutory report results against PostgreSQL aggregate values for payroll run `PR-2025-10`.
+
+**Reconciliation Results:**
+
+| Metric | Verified Total |
+|---|---:|
+| Employee Count | 403 |
+| Employee PF | ₹6,49,206.89 |
+| Employer PF | ₹0.00 |
+| Employee ESI | ₹1,276.89 |
+| Employer ESI | ₹0.00 |
+| Total TDS | ₹40,44,689.71 |
+
+All report totals matched the corresponding payroll database totals.
+
+Employer PF and ESI were zero in the historical payroll records, and the reports reflected the stored values accurately.
+
+## Tax Regime Support
+
+The supplied project data contains sample tax slabs for the NEW tax regime.
+
+OLD tax regime slab data was not provided. Therefore, OLD regime calculations have not been configured or verified.
+
+The database structure supports adding regime-specific tax slabs when the required data becomes available.
+
+The currently loaded tax rates are sample training values and have not been independently verified as official government tax rates.
+
+## Technologies Used
+
+- Python
+- FastAPI
+- SQLAlchemy
+- PostgreSQL
+- Pydantic
+- Alembic
+- Pytest
+- Decimal-based monetary calculations
+
+## Task 14 Completion Summary
+
+- Implemented database-driven tax and statutory configurations.
+- Implemented annual tax calculation and monthly TDS calculation.
+- Created Admin-only tax slab update functionality.
+- Verified role-based access restrictions.
+- Verified tax calculation changes using before-and-after comparisons.
+- Restored the original tax slab after testing.
+- Confirmed historical payroll records remained unchanged.
+- Implemented PF, ESI and TDS reporting APIs.
+- Reconciled statutory report totals against PostgreSQL payroll records.
+
+**Task 14: Configurable Payroll Taxation and Statutory Reporting – Implementation and verification completed, with full payroll rerun and OLD regime support remaining limitations.**

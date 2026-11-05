@@ -18,8 +18,10 @@ from app.models.leave_type import LeaveType
 from app.models.leave_request import LeaveRequest
 from app.models.leave_balance import LeaveBalance
 from app.models.holiday import Holiday
-
-
+from app.models.tax_slab import TaxSlab
+from app.models.tax_parameter import TaxParameter
+from app.models.statutory_rate import StatutoryRate
+from app.models.payroll_parameter import PayrollParameter
 
 from app.models.salary_component import SalaryComponent
 from app.models.salary_revision import SalaryRevision

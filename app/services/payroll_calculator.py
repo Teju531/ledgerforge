@@ -30,6 +30,8 @@ def calculate_employee_month(
     row: dict,
     tax_slabs: list[dict],
     tax_parameters: dict,
+    statutory_config: dict,
+    payroll_parameters: dict,
     overtime_eligible: bool = False,
 ) -> dict:
     """Calculate the complete monthly payroll (gross, taxes, deductions, and net pay) for one employee."""
@@ -59,7 +61,13 @@ def calculate_employee_month(
 
     # 2. Add overtime pay only if the employee's role is eligible for it
     overtime_pay = (
-        calculate_overtime_pay(fixed_gross, overtime_hours)
+        calculate_overtime_pay(
+    fixed_gross,
+    overtime_hours,
+    working_hours_per_month=payroll_parameters["WORKING_HOURS_PER_MONTH"],
+    multiplier=payroll_parameters["OT_MULTIPLIER"],
+    monthly_cap_hours=payroll_parameters["OT_MONTHLY_CAP_HOURS"],
+)
         if overtime_eligible
         else ZERO
     )
@@ -67,17 +75,33 @@ def calculate_employee_month(
     # 3. Calculate total gross pay (earned base salary + overtime + incentives/bonus)
     gross_pay = money(earned_fixed_pay + overtime_pay + variable_pay)
 
+    pf_config = statutory_config["PF"]
+
     # 4. Calculate Provident Fund (PF): 12% employee deduction & 12% employer contribution
-    pf_employee, pf_employer = calculate_pf(basic)
+    pf_employee, pf_employer = calculate_pf(
+    basic,
+    employee_rate=pf_config["employee_rate"],
+    employer_rate=pf_config["employer_rate"],
+    wage_ceiling=pf_config["wage_ceiling"],
+)
 
     # 5. Calculate ESI (Health Insurance): 0.75% employee deduction & 3.25% employer share
+    esi_config = statutory_config["ESI"]
     # (Only applies if fixed gross is within the ₹21,000 statutory limit)
     esi_employee, esi_employer = calculate_esi(
-        fixed_gross, gross_pay
-    )
+    fixed_gross,
+    gross_pay,
+    employee_rate=esi_config["employee_rate"],
+    employer_rate=esi_config["employer_rate"],
+    wage_limit=esi_config["wage_limit"],
+)
 
     # 6. Calculate state Professional Tax (PT) based on total monthly gross earnings
-    professional_tax = calculate_professional_tax(gross_pay)
+    professional_tax = calculate_professional_tax(
+    gross_pay,
+    threshold=payroll_parameters["PT_GROSS_THRESHOLD"],
+    monthly_tax=payroll_parameters["PT_MONTHLY"],
+)
 
     # 7. Identify the Indian Financial Year (Apr-Mar) from the pay period date
     # Example: 2026-04 -> FY2026-27 | 2026-02 -> FY2025-26

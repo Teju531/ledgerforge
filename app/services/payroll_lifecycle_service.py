@@ -5,16 +5,17 @@ from decimal import Decimal
 # SQLAlchemy 2.0 query execution and session typing
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from app.services.ledger_service import create_journal_entry
 # Local ORM models for payroll batches and line-item payslips
 from app.models.payroll import PayrollItem, PayrollRun
 # Core domain calculation engine for individual employee compensation
 from app.services.payroll_calculator import calculate_employee_month
-# Payroll input assembly service helpers and tax configuration loaders
+# Payroll input assembly and database-driven configuration loaders
 from app.services.payroll_input_service import (
     build_monthly_payroll_inputs,
     get_overtime_eligible_employee_ids,
     load_payroll_tax_configuration,
+    load_statutory_configuration,
+    load_payroll_parameters_configuration,
 )
 from app.services.ledger_service import create_journal_entry, reverse_journal_entry
 
@@ -100,7 +101,18 @@ def process_payroll_run(
         financial_year = get_financial_year(period_start)
 
         tax_slabs, tax_parameters = load_payroll_tax_configuration(
-            financial_year
+            db=db,
+            financial_year=financial_year,
+        )
+
+        statutory_config = load_statutory_configuration(
+            db=db,
+            financial_year=financial_year,
+        )
+
+        payroll_parameters = load_payroll_parameters_configuration(
+            db=db,
+            financial_year=financial_year,
         )
 
         results = []
@@ -111,6 +123,8 @@ def process_payroll_run(
                 row=row,
                 tax_slabs=tax_slabs,
                 tax_parameters=tax_parameters,
+                statutory_config=statutory_config,
+                payroll_parameters=payroll_parameters,
                 overtime_eligible=row["overtime_eligible"],
             )
 

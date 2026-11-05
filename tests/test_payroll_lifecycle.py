@@ -262,7 +262,36 @@ def test_process_draft_payroll(db, monkeypatch):
     monkeypatch.setattr(
         payroll_lifecycle_service,
         "load_payroll_tax_configuration",
-        lambda *args: ([], {}),
+        lambda **kwargs: ([], {}),
+    )
+    monkeypatch.setattr(
+        payroll_lifecycle_service,
+        "load_statutory_configuration",
+        lambda **kwargs: {
+            "PF": {
+                "employee_rate": Decimal("12"),
+                "employer_rate": Decimal("12"),
+                "wage_ceiling": Decimal("15000"),
+                "wage_limit": None,
+            },
+            "ESI": {
+                "employee_rate": Decimal("0.75"),
+                "employer_rate": Decimal("3.25"),
+                "wage_ceiling": None,
+                "wage_limit": Decimal("21000"),
+            },
+        },
+    )
+    monkeypatch.setattr(
+        payroll_lifecycle_service,
+        "load_payroll_parameters_configuration",
+        lambda **kwargs: {
+            "PT_MONTHLY": Decimal("200"),
+            "PT_GROSS_THRESHOLD": Decimal("25000"),
+            "OT_MULTIPLIER": Decimal("2"),
+            "OT_MONTHLY_CAP_HOURS": Decimal("50"),
+            "WORKING_HOURS_PER_MONTH": Decimal("208"),
+        },
     )
     monkeypatch.setattr(
         payroll_lifecycle_service,
