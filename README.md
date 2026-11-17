@@ -1693,3 +1693,214 @@ Task 15 successfully implemented the Trial Balance, Profit and Loss Statement, a
 All three reports use database-driven calculations. The Trial Balance matched the official verifier with zero mismatches, the P&L matched the official reference figures, and the Balance Sheet satisfied the accounting equation.
 
 All three financial report tests passed, and the complete project test suite finished with **87 passing tests**.
+
+# Phase-4 Task 16 – LedgerForge
+
+## Overview
+
+LedgerForge is an employee management and payroll application built using FastAPI, PostgreSQL, SQLAlchemy and Celery.
+
+Phase 4 focuses on background payroll processing, API versioning, automated testing, Docker containerization and continuous integration using GitHub Actions.
+
+## Technologies Used
+
+- Python 3.12
+- FastAPI
+- PostgreSQL
+- SQLAlchemy
+- Celery
+- Redis
+- Docker and Docker Compose
+- Pytest and pytest-cov
+- GitHub Actions
+
+## Phase-4 Task 16 Implementation
+
+### 1. Background Payroll Processing
+
+- Implemented background payroll processing using Celery.
+- Added batch processing for multiple payroll runs.
+- Added a payroll job submission endpoint.
+- Added a job progress endpoint to check processing status and results.
+- Used Redis as the Celery message broker and result backend.
+
+### 2. API Versioning
+
+Moved application API routes under:
+
+`/api/v1`
+
+The API documentation remains accessible through `/docs` and `/redoc`.
+
+### 3. Automated Testing and Coverage
+
+- Implemented tests for background payroll tasks.
+- Updated existing API tests for versioned routes.
+- Executed the test suite using Pytest.
+- Measured code coverage using pytest-cov.
+
+Latest local test results:
+
+- 91 tests passed.
+- 75% code coverage.
+
+### 4. Docker Configuration
+
+Created a Dockerfile to build the LedgerForge application image.
+
+Created a `.dockerignore` file to exclude unnecessary files, including:
+
+- `.env`
+- Virtual environments
+- Python cache files
+- Test files
+- Generated output files
+
+Application secrets are supplied through runtime environment configuration rather than copied into the Docker image.
+
+### 5. Docker Compose
+
+Docker Compose manages four services:
+
+- API – FastAPI application
+- Database – PostgreSQL
+- Queue – Redis
+- Worker – Celery background worker
+
+Build and start the services:
+
+```powershell
+docker compose up --build -d
+```
+
+Check running containers:
+
+```powershell
+docker compose ps
+```
+
+View application logs:
+
+```powershell
+docker compose logs -f api
+```
+
+Stop the services:
+
+```powershell
+docker compose down
+```
+
+### 6. API Access
+
+Once the API container is running:
+
+- Swagger documentation: http://localhost:8000/docs
+- ReDoc documentation: http://localhost:8000/redoc
+- Health endpoint: http://localhost:8000/api/v1/health
+
+## Getting Started
+
+### Prerequisites
+
+Install:
+
+- Docker Desktop
+- Git
+
+### Step 1: Clone the repository
+
+```powershell
+git clone YOUR_GITHUB_REPOSITORY_URL
+cd ledgerforge
+```
+
+### Step 2: Configure environment variables
+
+Create your local environment file using the example:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Update the environment values as required. Use a secure, unique secret key.
+
+### Step 3: Start Docker services
+
+```powershell
+docker compose up --build -d
+```
+
+### Step 4: Apply database migrations
+
+For a fresh database, run:
+
+```powershell
+docker compose exec api alembic upgrade head
+```
+
+The database must also be initialized with the project's required seed data before using seeded application features. Follow the project's documented data-loading procedure.
+
+### Step 5: Verify the application
+
+```powershell
+Invoke-RestMethod http://localhost:8000/api/v1/health
+```
+
+Open http://localhost:8000/docs to explore the API.
+
+## Running Tests
+
+Activate the Python virtual environment and install dependencies:
+
+```powershell
+pip install -r requirements.txt
+```
+
+Run all tests with coverage:
+
+```powershell
+python -m pytest --cov=app --cov-report=term-missing
+```
+
+## Continuous Integration
+
+GitHub Actions is configured to execute tests automatically on pushes and pull requests.
+
+The workflow:
+
+1. Checks out the repository.
+2. Sets up Python.
+3. Installs dependencies.
+4. Starts PostgreSQL and Redis services.
+5. Runs the test suite.
+6. Reports code coverage.
+
+Workflow configuration:
+
+`.github/workflows/tests.yml`
+
+## Release
+
+Planned release tag:
+
+`v1.0.0-rc1`
+
+Create the tag after completing the release checks:
+
+```powershell
+git tag -a v1.0.0-rc1 -m "LedgerForge Phase 4 Release Candidate 1"
+git push origin v1.0.0-rc1
+```
+
+## Project Status
+
+Phase 4 Task 16 includes background payroll job infrastructure, API versioning, automated tests, Docker configuration and CI setup.
+
+Final release validation includes:
+
+- Verifying actual 18-month batch processing.
+- Strengthening tests for the weakest coverage area.
+- Verifying a clean database startup and seed process.
+- Running the GitHub Actions workflow successfully.
+

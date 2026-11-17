@@ -58,7 +58,7 @@ def test_employee_can_access_own_payslip():
 
     # Issue GET request with the employee's bearer token
     response = client.get(
-        f"/payslips/{employee_id}/{run_id}",
+        f"/api/v1/payslips/{employee_id}/{run_id}",
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -73,7 +73,7 @@ def test_non_hr_employee_cannot_access_another_employees_payslip():
     token = create_test_token(employee_id="EMP-0002")
 
     response = client.get(
-        "/payslips/EMP-0001/PR-2025-04",
+        "/api/v1/payslips/EMP-0001/PR-2025-04",
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -90,7 +90,7 @@ def test_hr_employee_can_access_another_employees_payslip():
 
     # Issue GET request as HR for employee EMP-0002
     response = client.get(
-        "/payslips/EMP-0002/PR-2025-04",
+        "/api/v1/payslips/EMP-0002/PR-2025-04",
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -105,7 +105,7 @@ def test_employee_can_download_own_payslip_pdf():
     token = create_test_token(employee_id=employee_id)
 
     response = client.get(
-        f"/payslips/{employee_id}/PR-2025-04/pdf",
+        f"/api/v1/payslips/{employee_id}/PR-2025-04/pdf",
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -120,7 +120,7 @@ def test_non_hr_employee_cannot_download_another_employees_pdf():
     token = create_test_token(employee_id="EMP-0002")
 
     response = client.get(
-        "/payslips/EMP-0001/PR-2025-04/pdf",
+        "/api/v1/payslips/EMP-0001/PR-2025-04/pdf",
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -136,7 +136,7 @@ def test_hr_employee_can_download_another_employees_pdf():
     token = create_test_token(role="HR")
 
     response = client.get(
-        "/payslips/EMP-0002/PR-2025-04/pdf",
+        "/api/v1/payslips/EMP-0002/PR-2025-04/pdf",
         headers={"Authorization": f"Bearer {token}"},
     )
 

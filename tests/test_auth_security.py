@@ -63,7 +63,7 @@ def test_employee_can_access_own_payslip():
 
     # Request the employee's own payslip using their bearer token
     response = client.get(
-        f"/payslips/{employee_id}/{run_id}",
+        f"/api/v1/payslips/{employee_id}/{run_id}",
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -85,7 +85,7 @@ def test_non_hr_employee_cannot_access_another_employees_payslip():
 
     # Attempt cross-employee payslip access
     response = client.get(
-        f"/payslips/{target_employee_id}/{run_id}",
+        f"/api/v1/payslips/{target_employee_id}/{run_id}",
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -109,7 +109,7 @@ def test_hr_employee_can_access_another_employees_payslip():
 
     # Issue GET request with HR privileges for a distinct employee
     response = client.get(
-        f"/payslips/{target_employee_id}/{run_id}",
+        f"/api/v1/payslips/{target_employee_id}/{run_id}",
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -127,7 +127,7 @@ def test_employee_can_download_own_payslip_pdf():
 
     # Request PDF export for the caller's own payslip
     response = client.get(
-        f"/payslips/{employee_id}/{run_id}/pdf",
+        f"/api/v1/payslips/{employee_id}/{run_id}/pdf",
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -150,7 +150,7 @@ def test_non_hr_employee_cannot_download_another_employees_pdf():
 
     # Attempt cross-employee PDF binary download
     response = client.get(
-        f"/payslips/{target_employee_id}/{run_id}/pdf",
+        f"/api/v1/payslips/{target_employee_id}/{run_id}/pdf",
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -174,7 +174,7 @@ def test_hr_employee_can_download_another_employees_pdf():
 
     # Issue GET request for another employee's PDF as an HR user
     response = client.get(
-        f"/payslips/{target_employee_id}/{run_id}/pdf",
+        f"/api/v1/payslips/{target_employee_id}/{run_id}/pdf",
         headers={"Authorization": f"Bearer {token}"},
     )
 

@@ -5,3 +5,4 @@ __pycache__/
 *.py[cod]
 # Generated temporary login credentials
 data/generated_user_credentials.csv
+.coverage

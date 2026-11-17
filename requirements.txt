@@ -7,3 +7,8 @@ sqlalchemy
 alembic
 psycopg[binary]
 PyJWT
+celery[redis]
+pytest-cov
+email-validator
+reportlab
+pwdlib[argon2]
