@@ -1904,3 +1904,421 @@ Final release validation includes:
 - Verifying a clean database startup and seed process.
 - Running the GitHub Actions workflow successfully.
 
+# Task 18 – Performance, Health Monitoring and Database Backups
+
+## 1. Overview
+
+Task 18 focuses on improving the performance, reliability, monitoring, and data safety of the LedgerForge application.
+
+The following features were implemented:
+
+- PostgreSQL query performance analysis and indexing.
+- Database-level pagination.
+- Redis caching for the Profit and Loss report.
+- Database health monitoring.
+- Centralized JSON logging.
+- PostgreSQL database backup and restore verification.
+
+---
+
+## 2. Redis Caching
+
+### Objective
+
+Reduce repeated database queries and improve response times for frequently requested financial reports.
+
+### Implementation
+
+Redis was integrated into LedgerForge to cache the Profit and Loss report.
+
+The caching implementation is located in:
+
+- `app/routes/financial_reports.py`
+- `app/celery_app.py`
+
+The Redis Python package is used to communicate with the Redis server.
+
+### How caching works
+
+1. A user requests the Profit and Loss report.
+2. The application generates a unique cache key using the report's start date, end date, and department ID.
+3. The application checks Redis for an existing cached report.
+4. If the report exists, the cached result is returned without executing the report calculation again.
+5. If the report does not exist, the application retrieves the report from PostgreSQL.
+6. The result is serialized and stored in Redis.
+7. The cached result expires automatically after five minutes.
+
+### Cache key structure
+
+`ledgerforge:reports:profit-loss:{start_date}:{end_date}:{department_id}`
+
+The department ID uses `all` when no department filter is provided.
+
+### Cache expiration
+
+The cache expiration time is configured as:
+
+**300 seconds (5 minutes).**
+
+This ensures that cached reports do not remain available indefinitely.
+
+### Redis failure handling
+
+Redis operations are protected using error handling.
+
+If Redis is unavailable:
+
+- The application logs a warning.
+- The application continues to retrieve the report from PostgreSQL.
+- The report endpoint remains usable without depending on Redis availability.
+
+This makes Redis an optional performance enhancement rather than a requirement for generating financial reports.
+
+---
+
+## 3. Database Pagination
+
+### Objective
+
+Avoid retrieving large numbers of database records when users only need a limited number of results.
+
+### Implementation
+
+Pagination was implemented using SQLAlchemy's database-level `OFFSET` and `LIMIT`.
+
+The default pagination settings are:
+
+| Parameter | Default | Validation |
+|---|---:|---|
+| `skip` | 0 | Must be 0 or greater |
+| `limit` | 20 | Between 1 and 100 |
+
+### Salary revision history
+
+Pagination was implemented for the salary revision history endpoint.
+
+**Route:** `/api/v1/salary/{employee_id}/history`
+
+The route accepts `skip` and `limit` parameters and passes them to the salary service.
+
+The service applies pagination directly to the SQLAlchemy query using:
+
+- `OFFSET` to skip records.
+- `LIMIT` to restrict the number of returned records.
+- Ordering by effective date and revision ID.
+
+### Employee listing
+
+The employee listing endpoint already supports pagination using `skip` and `limit`.
+
+### Why database-level pagination?
+
+Instead of retrieving every record and slicing the results in Python, PostgreSQL returns only the requested records.
+
+Benefits include:
+
+- Reduced database result sizes.
+- Lower memory usage.
+- Faster responses for large datasets.
+- Better scalability as the number of employees and salary records increases.
+
+### Testing
+
+The existing test suite was executed after the pagination changes.
+
+**Result: 91 tests passed.**
+
+---
+
+## 4. Database Performance Optimization
+
+### Objective
+
+Identify expensive database queries and improve their execution performance.
+
+### Performance analysis
+
+PostgreSQL's `pg_stat_statements` extension was enabled to collect query execution statistics.
+
+The analysis included:
+
+- Number of query executions.
+- Average execution time.
+- Maximum execution time.
+- Query execution plans using `EXPLAIN ANALYZE`.
+
+### Indexes added
+
+The following indexes were created:
+
+| Table | Index | Column |
+|---|---|---|
+| `payroll_items` | `idx_payroll_items_run_id` | `run_id` |
+| `payroll_runs` | `idx_payroll_runs_period_start` | `period_start DESC` |
+
+### Performance measurements
+
+The grouped payroll item count query was measured before and after adding the index.
+
+| Measurement | Before | After |
+|---|---:|---:|
+| Grouped payroll item count | 2.136 ms | 1.076 ms |
+
+**Observed improvement: approximately 49.6%.**
+
+The execution plan changed from a sequential scan to an index-only scan for the grouped query.
+
+The index-only scan reported zero heap fetches.
+
+Other query measurements were also collected. However, the initial `pg_stat_statements` measurements and later `EXPLAIN ANALYZE` measurements were not collected using an identical controlled benchmarking method, so they should be treated as indicative rather than directly comparable.
+
+The index on `payroll_runs.period_start` was also created. PostgreSQL continued to prefer a sequential scan for the small payroll runs table, which is reasonable for a table containing only a small number of records.
+
+---
+
+## 5. Database Health Check
+
+### Objective
+
+Verify that the API and PostgreSQL database are available.
+
+### Implementation
+
+The existing health endpoint was improved in `app/main.py`.
+
+**Endpoint:** `/api/v1/health`
+
+The endpoint executes a simple SQL query:
+
+`SELECT 1`
+
+This checks whether the application can successfully communicate with PostgreSQL.
+
+### Successful database connection
+
+When PostgreSQL is available, the endpoint returns HTTP 200.
+
+Example response:
+
+```json
+{
+  "status": "healthy",
+  "database": "connected"
+}
+```
+
+### Database connection failure
+
+When PostgreSQL is unavailable, the endpoint returns HTTP 503.
+
+Example response:
+
+```json
+{
+  "detail": {
+    "status": "unhealthy",
+    "database": "disconnected"
+  }
+}
+```
+
+### Verification
+
+Two scenarios were tested:
+
+1. With PostgreSQL running, the endpoint returned HTTP 200.
+2. After temporarily stopping PostgreSQL, the endpoint returned HTTP 503 and reported the database as disconnected.
+
+This verified that the health endpoint checks the actual database connection instead of simply reporting that the API is running.
+
+---
+
+## 6. JSON Logging
+
+### Objective
+
+Provide structured application logs that are easier to search, filter, and analyze.
+
+### Implementation
+
+A centralized logging configuration was added at:
+
+`app/core/logging_config.py`
+
+The configuration includes a custom `JSONFormatter` and a `configure_logging()` function.
+
+The logging configuration is initialized from `app/main.py`.
+
+Uvicorn's following loggers were also configured:
+
+- `uvicorn`
+- `uvicorn.error`
+- `uvicorn.access`
+
+### JSON log structure
+
+Each log entry contains:
+
+| Field | Description |
+|---|---|
+| `timestamp` | Time when the event occurred |
+| `level` | Log severity, such as INFO or ERROR |
+| `logger` | Logger that generated the event |
+| `message` | Description of the event |
+| `exception` | Exception details when an error occurs |
+
+### Example
+
+```json
+{
+  "timestamp": "2026-11-18T10:58:47.695+00:00",
+  "level": "INFO",
+  "logger": "uvicorn.access",
+  "message": "172.18.0.1:49282 - \"GET /api/v1/health HTTP/1.1\" 200"
+}
+```
+
+### Docker log monitoring
+
+Since the API runs inside Docker, application logs are captured by the API container.
+
+They can be viewed using Docker Compose logs.
+
+This allows developers to monitor application startup, HTTP requests, warnings, and errors in JSON format.
+
+---
+
+## 7. Database Backup
+
+### Objective
+
+Create a reliable backup of the LedgerForge PostgreSQL database and verify that it can be restored.
+
+### Backup script
+
+A PowerShell backup script was created at:
+
+`scripts/backup_database.ps1`
+
+Backup files are stored in:
+
+`backups/`
+
+### Backup implementation
+
+The script performs the following operations:
+
+1. Identifies the running PostgreSQL Docker container.
+2. Uses PostgreSQL `pg_dump` to create a database backup.
+3. Uses the custom format (`-Fc`) to generate a compressed backup.
+4. Copies the backup from the Docker container to the local backups directory.
+5. Removes the temporary backup file from the container.
+6. Displays the generated backup filename and file size.
+
+### Backup file details
+
+| Property | Value |
+|---|---|
+| Database | `ledgerforge` |
+| Backup format | PostgreSQL custom format |
+| Backup file | `ledgerforge_20261118_164112.dump` |
+| File size | 2,553,878 bytes (approximately 2.55 MB) |
+| Storage location | `backups/` |
+
+The backup was created successfully.
+
+---
+
+## 8. Database Restore Verification
+
+### Objective
+
+Verify that the generated backup can restore the database into a separate, fresh PostgreSQL database.
+
+### Restore procedure
+
+A separate database was created:
+
+`ledgerforge_restore_20261118`
+
+The backup was restored into this database using PostgreSQL `pg_restore`.
+
+The original `ledgerforge` database was not overwritten or modified during restoration.
+
+### Restore verification
+
+The restored database was checked for its tables and row counts.
+
+**Results:**
+
+| Verification | Result |
+|---|---:|
+| Original database tables | 29 |
+| Restored database tables | 29 |
+| Tables with matching row counts | 29 |
+| Tables with mismatched row counts | 0 |
+
+### Important table counts
+
+| Table | Original | Restored |
+|---|---:|---:|
+| `employees` | 745 | 745 |
+| `attendance` | 150,155 | 150,155 |
+| `payroll_items` | 7,781 | 7,781 |
+| `payroll_runs` | 19 | 19 |
+| `salary_revisions` | 2,459 | 2,459 |
+| `salary_structures` | 12,290 | 12,290 |
+| `journal_entries` | 2,529 | 2,529 |
+| `journal_lines` | 6,803 | 6,803 |
+| `users` | 745 | 745 |
+
+All 29 tables had matching row counts.
+
+This confirms that the backup was successfully restored and that the restored database contains the same number of records in every table.
+
+---
+
+## 9. Testing Summary
+
+The following verification was completed:
+
+| Feature | Verification result |
+|---|---|
+| Redis caching implementation | Implemented |
+| Pagination | Implemented |
+| Existing automated test suite | 91 tests passed |
+| PostgreSQL index optimization | EXPLAIN ANALYZE verified |
+| Health check with database available | HTTP 200 |
+| Health check with database unavailable | HTTP 503 |
+| JSON logging | Verified in Docker logs |
+| Database backup | Created successfully |
+| Database restore | Successful |
+| Restored table count | 29 |
+| Matching row counts | 29 out of 29 |
+
+---
+
+## 10. Remaining Work
+
+The following items remain before considering Task 18 fully complete:
+
+1. Perform a controlled benchmark of the complete 18-month payroll run and record the execution time.
+2. Complete an actual Redis cache-hit verification through repeated report requests.
+3. Consider cache invalidation when underlying journal data changes.
+4. Optionally perform a Locust load test.
+
+These items should be completed and documented before marking the entire task as fully complete.
+
+---
+
+## 11. Conclusion
+
+Task 18 improved LedgerForge's database performance, report response efficiency, monitoring, and data protection.
+
+Redis caching reduces repeated report calculations, database-level pagination limits unnecessary record retrieval, and PostgreSQL indexes improve query execution.
+
+The health endpoint verifies database availability, while centralized JSON logging makes application events easier to monitor.
+
+Finally, a compressed PostgreSQL backup was successfully created and restored into a separate database. All 29 tables had matching row counts, demonstrating successful backup restoration.
+
+These improvements provide a stronger foundation for running and maintaining LedgerForge in a production environment.
