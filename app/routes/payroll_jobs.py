@@ -10,7 +10,7 @@ from app.celery_app import celery_app
 from app.dependencies_auth import require_roles
 from app.models.user import User
 from app.tasks.payroll_tasks import process_payroll_batch_task
-
+from app.models.payroll import PayrollRun
 
 import time
 
@@ -23,6 +23,30 @@ router = APIRouter(
     prefix="/payroll-jobs",
     tags=["Payroll Background Jobs"],
 )
+
+
+@router.get("/runs")
+def list_payroll_runs(
+    current_user: User = Depends(require_roles("HR", "ADMIN")),
+):
+    """List payroll runs and their statuses."""
+    with SessionLocal() as db:
+        runs = (
+            db.query(PayrollRun)
+            .order_by(PayrollRun.period_start.desc())
+            .all()
+        )
+
+        return [
+            {
+                "run_id": run.run_id,
+                "period_start": run.period_start,
+                "period_end": run.period_end,
+                "status": run.status,
+                "employees_paid": run.employees_paid,
+            }
+            for run in runs
+        ]
 
 
 class PayrollBatchRequest(BaseModel):
