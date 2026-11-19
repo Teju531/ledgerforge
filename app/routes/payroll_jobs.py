@@ -50,77 +50,51 @@ def _process_batch_traditionally(run_ids: list[str]):
     return completed_runs
 
 
+
 @router.post("/", status_code=202)
 def start_payroll_batch(
     request: PayrollBatchRequest,
     current_user: User = Depends(require_roles("HR", "ADMIN")),
 ):
     """
-    Use Celery normally.
-    On Render, use traditional processing if no worker starts within six seconds.
+    Use traditional processing on Render.
+    Use Celery normally on local and other environments.
     """
     render_fallback = os.getenv(
         "RENDER_CELERY_FALLBACK", ""
     ).lower() == "true"
 
-    try:
-        task = process_payroll_batch_task.delay(request.run_ids)
-    except Exception:
-        if not render_fallback:
-            raise HTTPException(
-                status_code=503,
-                detail="Unable to submit payroll batch to Celery",
-            )
-
+    # Render/evaluator: process directly without Redis or Celery.
+    if render_fallback:
         results = _process_batch_traditionally(request.run_ids)
 
         return {
             "job_id": None,
             "status": "COMPLETED",
-            "message": "Payroll processed using traditional fallback",
+            "message": "Payroll processed using traditional processing",
             "total_runs": len(request.run_ids),
             "processing_method": "TRADITIONAL",
             "results": results,
         }
 
-    # Local and other environments use normal Celery processing.
-    if not render_fallback:
-        return {
-            "job_id": task.id,
-            "status": "QUEUED",
-            "message": "Payroll batch submitted successfully",
-            "total_runs": len(request.run_ids),
-            "processing_method": "CELERY",
-        }
-
-    task_result = AsyncResult(task.id, app=celery_app)
-    deadline = time.monotonic() + 6
-
-    while time.monotonic() < deadline:
-        status = task_result.status
-
-        if status != "PENDING":
-            return {
-                "job_id": task.id,
-                "status": status,
-                "message": "Celery worker has started or completed the job",
-                "total_runs": len(request.run_ids),
-                "processing_method": "CELERY",
-            }
-
-        time.sleep(0.25)
-
-    # Celery did not start within six seconds.
-    results = _process_batch_traditionally(request.run_ids)
+    # Local: submit the job to Celery.
+    try:
+        task = process_payroll_batch_task.delay(request.run_ids)
+    except Exception:
+        raise HTTPException(
+            status_code=503,
+            detail="Unable to submit payroll batch to Celery",
+        )
 
     return {
         "job_id": task.id,
-        "status": "COMPLETED",
-        "message": "Payroll processed using traditional fallback",
+        "status": "QUEUED",
+        "message": "Payroll batch submitted successfully",
         "total_runs": len(request.run_ids),
-        "processing_method": "TRADITIONAL",
-        "results": results,
+        "processing_method": "CELERY",
     }
+
+
 
 @router.get("/{job_id}")
 def get_payroll_job_status(
@@ -128,8 +102,19 @@ def get_payroll_job_status(
     current_user: User = Depends(require_roles("HR", "ADMIN")),
 ):
     """
-    Retrieve the current status and progress of a background payroll job.
+    Retrieve Celery job status locally.
+    Render uses synchronous traditional processing instead.
     """
+    render_fallback = os.getenv(
+        "RENDER_CELERY_FALLBACK", ""
+    ).lower() == "true"
+
+    if render_fallback:
+        raise HTTPException(
+            status_code=400,
+            detail="Render uses traditional processing. Check the POST response for the completed payroll results.",
+        )
+
     task_result = AsyncResult(job_id, app=celery_app)
 
     response = {
@@ -139,14 +124,11 @@ def get_payroll_job_status(
 
     if task_result.status == "PROGRESS":
         response["progress"] = task_result.info
-
     elif task_result.status == "SUCCESS":
         response["progress"] = 100
         response["result"] = task_result.result
-
     elif task_result.status == "FAILURE":
         response["message"] = "Payroll processing failed"
-
     elif task_result.status == "PENDING":
         response["message"] = "Job is queued or has not been found"
 
