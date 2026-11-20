@@ -45,7 +45,7 @@ jobs:
 
       - name: Run tests and measure coverage
         env:
-          DATABASE_URL: postgresql+psycopg://appuser:apppassword@localhost:5432/ledgerforge
+          DATABASE_URL: ${{ secrets.RENDER_DATABASE_URL }}
           SECRET_KEY: ci-test-secret-key
           CELERY_BROKER_URL: redis://localhost:6379/0
           CELERY_RESULT_BACKEND: redis://localhost:6379/1
