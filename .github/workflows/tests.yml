@@ -10,19 +10,7 @@ jobs:
     runs-on: ubuntu-latest
 
     services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: appuser
-          POSTGRES_PASSWORD: apppassword
-          POSTGRES_DB: ledgerforge
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U appuser -d ledgerforge"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 5
+      
 
       redis:
         image: redis:7-alpine
