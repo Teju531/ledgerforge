@@ -17,6 +17,7 @@ from app.routes.financial_reports import router as financial_reports_router
 from app.routes.payroll_jobs import router as payroll_jobs_router
 from app.core.logging_config import configure_logging
 configure_logging()
+from app.routes.exports import router as exports_router
 
 app = FastAPI(
     title="LedgerForge API",
@@ -36,7 +37,7 @@ app.include_router(tax_router, prefix=API_PREFIX)
 app.include_router(statutory_reports_router, prefix=API_PREFIX)
 app.include_router(financial_reports_router, prefix=API_PREFIX)
 app.include_router(payroll_jobs_router, prefix=API_PREFIX)
-
+app.include_router(exports_router, prefix=API_PREFIX)
 
 @app.get("/api/v1/health")
 def health_check(db: Session = Depends(get_db)):

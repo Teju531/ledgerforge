@@ -12,3 +12,4 @@ pytest-cov
 email-validator
 reportlab
 pwdlib[argon2]
+openpyxl

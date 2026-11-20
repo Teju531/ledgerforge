@@ -1,3 +1,4 @@
+
 '''THIS FILE IS USED FOR IMPORTING OFFICIAL JOURNAL ENTRIES AND LINES FROM CSV FILES.
 IT ENSURES THAT THE CSV DATA MATCHES THE DATABASE SCHEMA AND THAT ALL REFERENCES
  ARE VALID BEFORE INSERTING THE DATA INTO THE DATABASE.'''
@@ -6,6 +7,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.chart_of_account import ChartOfAccount
@@ -37,10 +39,12 @@ def import_official_journals(
     lines = _read_csv(lines_path)
 
     try:
+        # Load all available chart of accounts codes in one database query.
         accounts = set(
-            db.query(ChartOfAccount.account_code).all()
+            db.scalars(
+                select(ChartOfAccount.account_code)
+            ).all()
         )
-        accounts = {row[0] for row in accounts}
 
         entry_ids = {row["entry_id"] for row in entries}
         line_entry_ids = {row["entry_id"] for row in lines}
@@ -52,12 +56,26 @@ def import_official_journals(
                 f"{list(missing_entries)[:5]}"
             )
 
+        # Fetch existing journal entry IDs in bulk instead of querying each row.
+        existing_entry_ids = set()
+        if entry_ids:
+            existing_entry_ids = set(
+                db.scalars(
+                    select(JournalEntry.entry_id).where(
+                        JournalEntry.entry_id.in_(entry_ids)
+                    )
+                ).all()
+            )
+
+        new_entries = []
+
         for row in entries:
-            if db.get(JournalEntry, row["entry_id"]) is not None:
+            if row["entry_id"] in existing_entry_ids:
                 continue
 
             created_at = row.get("created_at", "").strip()
-            db.add(
+
+            new_entries.append(
                 JournalEntry(
                     entry_id=row["entry_id"],
                     entry_date=date.fromisoformat(row["entry_date"]),
@@ -81,13 +99,30 @@ def import_official_journals(
                 )
             )
 
+        # Add all new journal entries together.
+        db.add_all(new_entries)
+
         # Entries must exist before their lines are inserted.
         db.flush()
 
+        # Fetch existing journal line IDs in bulk instead of querying each row.
+        line_ids = {row["line_id"] for row in lines}
+        existing_line_ids = set()
+
+        if line_ids:
+            existing_line_ids = set(
+                db.scalars(
+                    select(JournalLine.line_id).where(
+                        JournalLine.line_id.in_(line_ids)
+                    )
+                ).all()
+            )
+
         added_lines = 0
+        new_lines = []
 
         for row in lines:
-            if db.get(JournalLine, row["line_id"]) is not None:
+            if row["line_id"] in existing_line_ids:
                 continue
 
             account_code = row["account_code"]
@@ -97,7 +132,7 @@ def import_official_journals(
                     "Load the chart of accounts first."
                 )
 
-            db.add(
+            new_lines.append(
                 JournalLine(
                     line_id=row["line_id"],
                     entry_id=row["entry_id"],
@@ -114,6 +149,9 @@ def import_official_journals(
                 )
             )
             added_lines += 1
+
+        # Insert all new journal lines together.
+        db.add_all(new_lines)
 
         db.commit()
 

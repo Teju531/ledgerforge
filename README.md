@@ -1904,6 +1904,201 @@ Final release validation includes:
 - Verifying a clean database startup and seed process.
 - Running the GitHub Actions workflow successfully.
 
+
+
+# TASK 17 – DEPLOYMENT
+
+## 1. Deployment Overview
+
+LedgerForge was deployed to **Render** with a hosted PostgreSQL database. The purpose of this task was to make the application accessible online instead of running it only on a local machine.
+
+**Live API URL:** https://ledgerforge-vj3i.onrender.com
+
+**API Documentation:** https://ledgerforge-vj3i.onrender.com/docs
+
+**Health Check:** https://ledgerforge-vj3i.onrender.com/api/v1/health
+
+## 2. Why I Chose Render
+
+I chose Render for deployment for the following reasons:
+
+- It provides a simple deployment process directly from a GitHub repository.
+- It supports Python applications such as FastAPI.
+- It provides managed PostgreSQL hosting.
+- It allows environment variables to be configured securely without hardcoding database credentials.
+- It provides a free plan suitable for testing and demonstrating the application.
+- It makes the API accessible through a public URL, including from mobile devices.
+
+I selected Render because it was easy to configure and sufficient for deploying and demonstrating LedgerForge without setting up a separate cloud server.
+
+### Render Free Plan Limitations
+
+- The free web service goes to sleep after 15 minutes of inactivity.
+- The first request after inactivity may take longer because of the cold start.
+- The free PostgreSQL plan has its own storage and availability limitations.
+
+## 3. Database Configuration
+
+A hosted PostgreSQL database was created on Render and connected to the application using the `DATABASE_URL` environment variable.
+
+The following environment variables were configured in Render:
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | Hosted PostgreSQL connection |
+| `APP_ENV` | Application environment |
+| `SECRET_KEY` | JWT authentication security |
+| `APP_NAME` | Application name |
+
+Database credentials and secret keys were stored as environment variables instead of being hardcoded in the source code.
+
+## 4. Database Migration and Data Import
+
+After configuring the hosted database, I applied the existing Alembic migrations.
+
+```powershell
+alembic upgrade head
+```
+
+I then imported the project data into the hosted PostgreSQL database using the existing data-loading scripts.
+
+The following data was imported:
+
+| Data | Records |
+|---|---:|
+| Departments | 11 |
+| Roles | 58 |
+| Employees | 745 |
+| Employee Assignments | 1,606 |
+| Salary Components | 14 |
+| Salary Revisions | 2,459 |
+| Salary Structures | 12,290 |
+| Leave Types | 6 |
+| Holidays | 19 |
+| Leave Balances | 441 |
+| Leave Requests | 3,441 |
+| Attendance Records | 150,155 |
+| Payroll Parameters | 10 |
+| Chart of Accounts | 47 |
+| Users | 745 |
+| Official Journal Entries | 2,524 |
+| Official Journal Lines | 6,784 |
+| Vendors | 30 |
+| Expenses | 501 |
+| Calculated Payroll Items | 7,340 |
+| Payroll Runs | 18 |
+
+## 5. Background Jobs
+
+LedgerForge uses Celery and Redis for background payroll processing.
+
+The background job workflow is:
+
+1. The client sends a payroll batch request to the API.
+2. The API submits the task to Celery using the configured Redis message broker.
+3. A Celery worker picks up the task.
+4. The worker processes the payroll calculations.
+5. The task result can be checked using the job status endpoint.
+
+### Background Job Endpoints
+
+**Submit a payroll job:**
+
+```http
+POST /api/v1/payroll-jobs/
+```
+
+Example request:
+
+```json
+{
+  "run_ids": ["PAYROLL_RUN_ID"]
+}
+```
+
+**Check job status:**
+
+```http
+GET /api/v1/payroll-jobs/{job_id}
+```
+
+### Background Job Deployment Limitation
+
+The Celery worker was not deployed on the Render free plan.
+
+Although the API and Redis configuration are available, submitting a background job does not mean that the job will be processed. A running Celery worker is required to consume and execute queued tasks.
+
+Therefore, background payroll job execution was not included in the successful live deployment smoke test.
+
+A separate Celery worker deployment is required to enable complete background job processing in production.
+
+## 6. API Smoke Testing
+
+A `smoke_test.py` script was created to verify the deployed API.
+
+The test checked the following:
+
+| Test | Expected Result | Actual Result |
+|---|---|---|
+| API Health Check | HTTP 200 | PASS |
+| Database Connectivity | Connected | PASS |
+| User Login | HTTP 200 | PASS |
+| Existing Payroll Record | Found | PASS |
+| Payslip Retrieval | HTTP 200 | PASS |
+
+### Smoke Test Results
+
+The live health endpoint returned:
+
+```json
+{
+  "status": "healthy",
+  "database": "connected"
+}
+```
+
+The login request successfully returned an authentication token.
+
+An existing employee payslip was also retrieved successfully.
+
+Example result:
+
+- Payroll Run: `PR-2025-04`
+- Employee ID: `EMP-0002`
+- Gross Pay: 179130.40
+- Net Pay: 158504.61
+
+**Final Result: All smoke test steps passed.**
+
+## 7. Local Testing and Validation
+
+The application was also tested locally using the existing test suite.
+
+- All 91 local tests passed.
+- Journal entries were checked for debit and credit balance.
+- Payroll totals were compared against the accounting ledger.
+- The live database export was checked using the official validation script. The journal-balance and monthly payroll-to-ledger checks passed; the invoice check encountered a missing `balance_due` column.
+
+## 8. Deployment Outcome
+
+The LedgerForge application was successfully deployed to Render.
+
+The deployment demonstrated:
+
+- Successful FastAPI deployment.
+- Hosted PostgreSQL connectivity.
+- Successful database migrations.
+- Successful import of application data.
+- Working JWT authentication.
+- Successful retrieval of existing payroll payslips.
+- Public API accessibility through a browser and mobile device.
+
+The API and database are operational. Full background payroll processing still requires a separately deployed Celery worker.
+
+**Task 17 deployment and live API smoke testing completed.**
+
+
+
 # Task 18 – Performance, Health Monitoring and Database Backups
 
 ## 1. Overview
@@ -2322,3 +2517,115 @@ The health endpoint verifies database availability, while centralized JSON loggi
 Finally, a compressed PostgreSQL backup was successfully created and restored into a separate database. All 29 tables had matching row counts, demonstrating successful backup restoration.
 
 These improvements provide a stronger foundation for running and maintaining LedgerForge in a production environment.
+
+## 9. Payroll Processing and Celery Fallback Mechanism
+
+### Overview
+
+LedgerForge uses Celery for asynchronous payroll processing during local development. However, the application is deployed on Render's free tier, where a continuously running Celery worker is not available.
+
+To handle this limitation, I implemented a **Celery-to-Traditional Processing Fallback Mechanism**.
+
+The mechanism ensures that payroll processing does not remain stuck in a `PENDING` state when a Celery worker is unavailable.
+
+### Why the Fallback Mechanism Is Required
+
+Normally, Celery works with a message broker such as Redis and a separate Celery worker.
+
+The workflow is:
+
+1. The application submits a payroll task to Celery.
+2. Redis stores the task in its queue.
+3. A Celery worker picks up the task.
+4. The worker processes the payroll.
+5. The result is returned to the application.
+
+However, Redis is only a message broker. It does not execute tasks by itself.
+
+On Render's free tier, a continuously running background worker is not available. As a result, tasks can remain in the `PENDING` state without being processed.
+
+To overcome this limitation, LedgerForge uses a fallback mechanism that can process payroll directly through the application.
+
+### How the Fallback Mechanism Works
+
+The fallback is controlled through an environment variable:
+
+`RENDER_CELERY_FALLBACK=true`
+
+When enabled on Render:
+
+1. An authorized HR or ADMIN user starts payroll processing.
+2. The application attempts to submit the payroll task to Celery.
+3. The application waits for up to 6 seconds, checking whether Celery has completed the task.
+4. If Celery completes the task within the waiting period, its result is returned.
+5. If Celery is unavailable, or the task does not complete within 6 seconds, the application switches to traditional synchronous processing.
+6. The payroll is processed directly using the application's payroll processing service.
+7. The API returns the actual processing result instead of leaving the request indefinitely pending.
+
+The fallback uses the existing `process_payroll_run()` functionality, avoiding the need for a separate background worker on Render.
+
+### Local Development vs Render Deployment
+
+| Feature | Local Development | Render Deployment |
+|---|---|---|
+| Processing method | Celery asynchronous processing | Traditional synchronous fallback when needed |
+| Redis | Required | Not required for the fallback |
+| Celery worker | Required | Not required |
+| Environment variable | Fallback disabled | `RENDER_CELERY_FALLBACK=true` |
+| Response | Queued task ID | Completed processing result when fallback runs |
+| Processing | Background worker | Application process |
+
+This approach allows the same application to support both asynchronous processing locally and reliable payroll execution on the Render free tier.
+
+### Payroll Processing Flowchart
+
+```mermaid
+flowchart TD
+    A[HR / ADMIN User] --> B[Start Payroll Processing]
+    B --> C[POST /api/v1/payroll-jobs/]
+    C --> D{RENDER_CELERY_FALLBACK enabled?}
+
+    D -->|No - Local| E[Submit Task to Celery]
+    E --> F[Redis Task Queue]
+    F --> G[Celery Worker]
+    G --> H[Process Payroll]
+    H --> I[Return Celery Task Result]
+
+    D -->|Yes - Render| J[Attempt Celery Processing]
+    J --> K[Wait and Check for up to 6 Seconds]
+    K --> L{Task Completed?}
+
+    L -->|Yes| I
+    L -->|No / Worker Unavailable| M[Traditional Processing Fallback]
+    M --> N[Call process_payroll_run()]
+    N --> O[Process Payroll Directly]
+    O --> P[Return Completed Processing Result]
+
+    I --> Q[Payroll Processing Result]
+    P --> Q
+
+
+    Create DRAFT Payroll Run
+          |
+          v
+Start Payroll Processing
+          |
+          v
+       PROCESSED
+          |
+          v
+     HR Approval
+          |
+          v
+       APPROVED
+          |
+          v
+    Payment Execution
+          |
+          v
+         PAID
+
+
+**Important design point:** The 6-second wait is the time allowed for Celery to complete before switching to traditional processing. It is not a 6-second limit on the actual payroll calculation.
+
+This documents the intended fallback behavior without suggesting that Render is running a permanent Celery worker. <MemoryCite/>
